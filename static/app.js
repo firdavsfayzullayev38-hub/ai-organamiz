@@ -1,0 +1,454 @@
+
+function renderMe() {
+  const p = state.profile;
+  $("#me").innerHTML = `<div class="avatar">${esc(p.name[0]?.toUpperCase() || "U")}</div>
+    <div><b>${esc(p.name)}</b><small>@${esc(p.username)}</small></div>`;
+}
+
+async function refreshBadge() {
+  const d = await api("/api/dashboard");
+  const set = (id, n) => { const b = $(id); b.textContent = n; b.classList.toggle("hidden", !n); };
+  set("#apps-badge", d.new_applications);
+  set("#hw-badge", d.unchecked);
+  return d;
+}
+
+// ---------- router ----------
+const PAGES = { dashboard, attendance, payments, students, applications, homework, calendar, profile, settings, help: helpPage };
+const route = createRouter(PAGES, "dashboard");
+
+// ================== PAGES ==================
+
+function passwordBanner() {
+  if (!state.profile.default_password) return "";
+  return `<a class="card warn-banner" href="#profile">${icon("lock")}<div><b>${t("default_pw_title")}</b><small>${t("default_pw_text")}</small></div></a>`;
+}
+
+async function dashboard() {
+  const [d, stats] = await Promise.all([refreshBadge(), api("/api/attendance/stats")]);
+  const nl = nextLesson();
+  const wd = t("weekdays");
+  // bugundan boshlab 7 kun
+  const week = [...Array(7)].map((_, i) => {
+    const x = today(); x.setDate(x.getDate() + i);
+    const cls = [isLesson(x) && "les", i === 0 && "today", iso(x) === iso(nl.date) && "next"].filter(Boolean).join(" ");
+    return `<div class="${cls}">${wd[(x.getDay() + 6) % 7]}<b>${x.getDate()}</b></div>`;
+  }).join("");
+  const paidPct = d.students ? Math.round((100 * d.paid) / d.students) : 0;
+  const daysHtml = nl.days === 0
+    ? `<div class="hero-days today"><span class="count">${t("today")}</span></div>`
+    : `<div class="hero-days"><span class="count" data-count="${nl.days}">0</span><small>${nl.days === 1 ? t("tomorrow") : t("days_word")}</small></div>`;
+
+  view().innerHTML = `${passwordBanner()}
+    <div class="dash">
+      <section class="card hero">
+        <div>
+          <p class="label">${t("next_lesson")}</p>
+          ${daysHtml}
+          <p class="hero-date">${nl.days === 0 ? t("lesson_today") : fmtDate(iso(nl.date))}</p>
+          <div class="week">${week}</div>
+        </div>
+        <svg class="orbit" viewBox="0 0 200 200" aria-hidden="true">
+          <defs><radialGradient id="coreGlow"><stop offset="0" stop-color="#A855F7" stop-opacity=".55"/><stop offset="1" stop-color="#A855F7" stop-opacity="0"/></radialGradient></defs>
+          <circle class="r r1" cx="100" cy="100" r="92"/>
+          <circle class="r r2" cx="100" cy="100" r="70"/>
+          <circle class="r r3" cx="100" cy="100" r="48"/>
+          <circle cx="100" cy="100" r="44" fill="url(#coreGlow)"/>
+          <g class="sat s1"><circle cx="100" cy="8" r="5" fill="#22D3EE"/></g>
+          <g class="sat s2"><circle cx="170" cy="100" r="4" fill="#C084FC"/></g>
+          <g class="sat s3"><circle cx="100" cy="148" r="3" fill="#8B7CFF"/></g>
+          <path class="core" d="M100 78 C101.8 94 104 96.2 120 98 C104 99.8 101.8 102 100 118 C98.2 102 96 99.8 80 98 C96 96.2 98.2 94 100 78 Z" fill="#fff"/>
+        </svg>
+      </section>
+      <div class="card tile">
+        <div class="label">${icon("users")}${t("students_in_group")}</div>
+        <div class="value" data-count="${d.students}">0</div>
+        <div class="sub">${t("active_homework")}: ${d.active_homework}${d.unchecked ? ` &nbsp;<span class="pill amber">${t("unchecked")}: ${d.unchecked}</span>` : ""}</div>
+      </div>
+      <div class="card tile">
+        <div class="label">${icon("wallet")}${t("paid_this_month")}</div>
+        <div class="value"><span data-count="${d.paid}">0</span><small> / ${d.students}</small></div>
+        <div class="bar"><i data-w="${paidPct}"></i></div>
+      </div>
+      <div class="card tile">
+        <div class="label">${icon("target")}${t("attendance_rate")}</div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 70 70"><defs><linearGradient id="ringGrad"><stop offset="0" stop-color="#8B7CFF"/><stop offset="1" stop-color="#22D3EE"/></linearGradient></defs>
+            <circle class="bg" cx="35" cy="35" r="30"/><circle class="fg" cx="35" cy="35" r="30" data-pct="${d.attendance_rate}"/></svg>
+          <div class="value" style="margin:0"><span data-count="${d.attendance_rate}">0</span><small>%</small></div>
+        </div>
+      </div>
+      <a class="card tile" href="#applications" style="text-decoration:none;color:inherit">
+        <div class="label">${icon("inbox")}${t("new_applications")}</div>
+        <div class="value" data-count="${d.new_applications}">0</div>
+        <div class="sub">${d.new_applications ? t("open_applications") : t("no_applications")}</div>
+      </a>
+      <section class="card chart-card"><h3>${icon("pulse")}${t("attendance_chart")}</h3><div class="chart-box"><canvas id="chart"></canvas></div></section>
+    </div>`;
+  countUp(view());
+  requestAnimationFrame(() => {
+    view().querySelectorAll(".bar i").forEach((el) => (el.style.width = el.dataset.w + "%"));
+    view().querySelectorAll(".ring .fg").forEach((el) => (el.style.strokeDashoffset = 188.5 * (1 - el.dataset.pct / 100)));
+  });
+  drawChart(stats);
+}
+
+function drawChart(stats) {
+  if (!window.Chart) return;
+  const css = getComputedStyle(document.documentElement);
+  const muted = css.getPropertyValue("--muted").trim();
+  const grid = css.getPropertyValue("--border").trim();
+  const text = css.getPropertyValue("--text").trim();
+  const cv = $("#chart"), ctx = cv.getContext("2d");
+  const line = ctx.createLinearGradient(0, 0, cv.clientWidth || 800, 0);
+  line.addColorStop(0, "#8B7CFF"); line.addColorStop(.5, "#C084FC"); line.addColorStop(1, "#22D3EE");
+  const fill = ctx.createLinearGradient(0, 0, 0, 320);
+  fill.addColorStop(0, "rgba(139,124,255,.35)"); fill.addColorStop(1, "rgba(34,211,238,0)");
+  state.chart = new Chart(cv, {
+    type: "line",
+    data: {
+      labels: stats.map((s) => { const d = parseISO(s.date); return `${d.getDate()} ${t("months")[d.getMonth()].slice(0, 3)}`; }),
+      datasets: [{
+        label: t("present_pct"),
+        data: stats.map((s) => Math.round((100 * s.present) / s.total)),
+        borderColor: line, backgroundColor: fill, fill: true, tension: .4, borderWidth: 3,
+        pointRadius: 4, pointHoverRadius: 7, pointBackgroundColor: "#22D3EE", pointBorderColor: "rgba(255,255,255,.9)", pointBorderWidth: 2,
+      }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      animations: { y: { duration: 1200, easing: "easeOutCubic", from: (c) => c.chart.scales.y.getPixelForValue(0) } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: "rgba(17,23,53,.92)", borderColor: "rgba(139,124,255,.4)", borderWidth: 1, padding: 12, displayColors: false,
+          titleColor: "#E6E9FF", bodyColor: "#E6E9FF",
+          callbacks: { label: (c) => `${c.parsed.y}%  ·  ${stats[c.dataIndex].present} / ${stats[c.dataIndex].total}` } },
+      },
+      scales: {
+        y: { min: 0, max: 100, border: { display: false }, ticks: { color: muted, stepSize: 25, callback: (v) => v + "%" }, grid: { color: grid } },
+        x: { border: { display: false }, ticks: { color: muted }, grid: { display: false } },
+      },
+    },
+  });
+  if (!stats.length) cv.parentElement.innerHTML = `<div class="empty">${t("no_attendance")}</div>`;
+}
+
+// ---------- Davomat ----------
+async function attendance() {
+  const dates = recentLessonDates();
+  view().innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <label class="muted">${t("lesson_date")}:</label>
+        <select id="att-date">${dates.map((d) => `<option value="${d}">${fmtDate(d)}</option>`).join("")}</select>
+        <button id="all-present">${t("all_present")}</button>
+        <span style="flex:1"></span>
+        <button class="primary" id="att-save">${t("save")}</button>
+      </div>
+      <div id="att-list"></div>
+    </div>`;
+  const load = async () => {
+    const day = $("#att-date").value;
+    const [students, recs] = await Promise.all([api("/api/students"), api(`/api/attendance?day=${day}`)]);
+    const marks = Object.fromEntries(recs.map((r) => [r.student_id, !!r.present]));
+    if (!students.length) { $("#att-list").innerHTML = `<div class="empty">${t("no_students")}</div>`; return; }
+    $("#att-list").innerHTML = `<table><thead><tr><th>#</th><th>${t("student")}</th><th style="text-align:right">${t("status")}</th></tr></thead><tbody>
+      ${students.map((s, i) => `<tr data-id="${s.id}" data-v="${marks[s.id] ?? ""}"><td>${i + 1}</td><td>${esc(s.name)}</td>
+        <td style="text-align:right"><div class="seg"><button class="yes">${t("present")}</button><button class="no">${t("absent")}</button></div></td></tr>`).join("")}
+      </tbody></table>`;
+    paint();
+  };
+  const paint = () => document.querySelectorAll("#att-list tr[data-id]").forEach((tr) => {
+    $(".yes", tr).className = "yes" + (tr.dataset.v === "true" ? " on-yes" : "");
+    $(".no", tr).className = "no" + (tr.dataset.v === "false" ? " on-no" : "");
+  });
+  $("#att-list").onclick = (e) => {
+    const tr = e.target.closest("tr[data-id]");
+    if (!tr || e.target.tagName !== "BUTTON") return;
+    tr.dataset.v = e.target.classList.contains("yes") ? "true" : "false";
+    paint();
+  };
+  $("#all-present").onclick = () => { document.querySelectorAll("#att-list tr[data-id]").forEach((tr) => (tr.dataset.v = "true")); paint(); };
+  $("#att-date").onchange = load;
+  $("#att-save").onclick = async () => {
+    const records = [...document.querySelectorAll("#att-list tr[data-id]")]
+      .filter((tr) => tr.dataset.v !== "")
+      .map((tr) => ({ student_id: +tr.dataset.id, present: tr.dataset.v === "true" }));
+    await api("/api/attendance", { method: "POST", body: { date: $("#att-date").value, records } });
+    toast(t("saved"));
+  };
+  load();
+}
+
+// ---------- To'lovlar ----------
+async function payments() {
+  const m = iso(today()).slice(0, 7);
+  view().innerHTML = `<div class="card">
+      <div class="toolbar"><label class="muted">${t("month")}:</label><input type="month" id="pay-month" value="${m}" />
+        <span style="flex:1"></span><span id="pay-sum" class="muted"></span></div>
+      <div id="pay-list"></div></div>`;
+  const load = async () => {
+    const list = await api(`/api/payments?month=${$("#pay-month").value}`);
+    const paid = list.filter((x) => x.paid).length;
+    $("#pay-sum").innerHTML = `<span class="pill green">${t("paid")}: ${paid}</span> <span class="pill red">${t("unpaid")}: ${list.length - paid}</span>`;
+    $("#pay-list").innerHTML = list.length ? `<table><thead><tr><th>#</th><th>${t("student")}</th><th>${t("status")}</th><th style="text-align:right">${t("paid")}</th></tr></thead><tbody>
+      ${list.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.name)}</td>
+        <td>${s.paid ? `<span class="pill green">${t("paid")}</span>` : `<span class="pill red">${t("unpaid")}</span>`}</td>
+        <td style="text-align:right"><label class="switch"><input type="checkbox" data-id="${s.student_id}" ${s.paid ? "checked" : ""}/><span></span></label></td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty">${t("no_students")}</div>`;
+  };
+  $("#pay-month").onchange = load;
+  $("#pay-list").onchange = async (e) => {
+    if (!e.target.dataset.id) return;
+    await api("/api/payments", { method: "POST", body: { student_id: +e.target.dataset.id, month: $("#pay-month").value, paid: e.target.checked } });
+    load();
+  };
+  load();
+}
+
+// ---------- O'quvchilar (admin) ----------
+async function students() {
+  view().innerHTML = `
+    <div class="grid two-col">
+      <div class="card">
+        <div class="toolbar"><label class="search">${icon("search")}<input id="q" placeholder="${t("search_placeholder")}" /></label>
+          <span class="pill amber" id="count"></span></div>
+        <div id="st-list"></div>
+      </div>
+      <div class="card"><h3>${icon("plus")}${t("add_student")}</h3>
+        <form id="st-form">
+          <div class="field"><label>${t("name")}</label><input name="name" required maxlength="80" /></div>
+          <div class="field"><label>${t("phone")}</label><input name="phone" placeholder="+998..." /></div>
+          <button class="primary" type="submit">${t("add")}</button>
+        </form>
+      </div>
+    </div>`;
+  let timer;
+  const load = async () => {
+    const list = await api(`/api/students?q=${encodeURIComponent($("#q").value)}`);
+    $("#count").textContent = list.length;
+    $("#st-list").innerHTML = list.length ? `<table><thead><tr><th>#</th><th>${t("name")}</th><th>${t("phone")}</th><th>${t("cabinet")}</th><th style="text-align:right">${t("actions")}</th></tr></thead><tbody>
+      ${list.map((s, i) => `<tr><td>${i + 1}</td><td><b>${esc(s.name)}</b></td><td class="muted">${esc(s.phone)}</td>
+        <td>${s.has_access ? `<span class="pill green">${esc(s.login)}</span>` : `<span class="pill amber">${t("no_access")}</span>`}</td>
+        <td><div class="actions"><button class="sm" data-access="${s.id}" data-name="${esc(s.name)}" data-has="${s.has_access}">${icon("key")}${s.has_access ? t("new_password_btn") : t("give_access")}</button>
+        <button class="sm" data-rename="${s.id}" data-name="${esc(s.name)}" data-phone="${esc(s.phone)}" title="${t("rename")}" aria-label="${t("rename")}">${icon("edit")}</button>
+        <button class="sm danger" data-del="${s.id}" title="${t("delete")}" aria-label="${t("delete")}">${icon("trash")}</button></div></td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty">${t("no_students")}</div>`;
+  };
+  $("#q").oninput = () => { clearTimeout(timer); timer = setTimeout(load, 200); };
+  $("#st-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    await api("/api/students", { method: "POST", body: { name: f.get("name"), phone: f.get("phone") } });
+    e.target.reset(); toast(t("saved")); load();
+  };
+  $("#st-list").onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.access) {
+      if (b.dataset.has === "1" && !confirm(t("confirm_new_password"))) return;
+      const r = await api(`/api/students/${b.dataset.access}/access`, { method: "POST" });
+      const link = `${location.origin}/student`;
+      const m = showModal(`<h3>${icon("key")}${t("access_title")}</h3>
+        <p class="muted" style="margin-top:0">${esc(b.dataset.name)} — ${t("access_hint")}</p>
+        <div class="cred"><span>${t("site")}</span><b>${esc(link)}</b></div>
+        <div class="cred"><span>${t("login_word")}</span><b>${esc(r.login)}</b></div>
+        <div class="cred"><span>${t("password")}</span><b class="mono">${esc(r.password)}</b></div>
+        <div class="save-bar"><button class="primary" id="copy-cred">${icon("copy")}${t("copy")}</button></div>`);
+      $("#copy-cred", m).onclick = async () => {
+        try { await navigator.clipboard.writeText(`${t("appName")}
+${link}
+${t("login_word")}: ${r.login}
+${t("password")}: ${r.password}`); toast(t("copied")); }
+        catch { toast(t("error"), "bad"); }
+      };
+      load();
+      return;
+    }
+    if (b.dataset.del && confirm(t("confirm_delete"))) {
+      await api(`/api/students/${b.dataset.del}`, { method: "DELETE" }); load();
+    }
+    if (b.dataset.rename) {
+      const name = prompt(t("new_name"), b.dataset.name);
+      if (name && name.trim()) {
+        await api(`/api/students/${b.dataset.rename}`, { method: "PUT", body: { name, phone: b.dataset.phone } });
+        toast(t("saved")); load();
+      }
+    }
+  };
+  load();
+}
+
+// ---------- Arizalar ----------
+async function applications() {
+  const link = `${location.origin}/apply`;
+  view().innerHTML = `
+    <div class="grid two-col">
+      <div class="card"><div id="app-list"></div></div>
+      <div class="card">
+        <p class="muted" style="margin-top:0">${t("applications_hint")}</p>
+        <div class="link-box">${icon("link")} <a href="/apply" target="_blank">${esc(link)}</a></div>
+        <h3 style="margin-top:22px">${icon("plus")}${t("add_application")}</h3>
+        <form id="app-form">
+          <div class="field"><label>${t("name")}</label><input name="name" required /></div>
+          <div class="field"><label>${t("phone")}</label><input name="phone" /></div>
+          <div class="field"><label>${t("note")}</label><textarea name="note"></textarea></div>
+          <button class="primary" type="submit">${t("add")}</button>
+        </form>
+      </div>
+    </div>`;
+  const pill = { new: "amber", accepted: "green", rejected: "red" };
+  const load = async () => {
+    const list = await api("/api/applications");
+    refreshBadge();
+    $("#app-list").innerHTML = list.length ? `<table><thead><tr><th>${t("name")}</th><th>${t("phone")}</th><th>${t("note")}</th><th>${t("status")}</th><th></th></tr></thead><tbody>
+      ${list.map((a) => `<tr><td><b>${esc(a.name)}</b><br><small class="muted">${fmtDate(a.created_at)}</small></td>
+        <td class="muted">${esc(a.phone)}</td><td>${esc(a.note)}</td>
+        <td><span class="pill ${pill[a.status]}">${t("st_" + a.status)}</span></td>
+        <td><div class="actions">${a.status === "new" ? `<button class="sm primary" data-act="accept" data-id="${a.id}">${icon("ok")}${t("accept")}</button>
+          <button class="sm" data-act="reject" data-id="${a.id}">${icon("x")}${t("reject")}</button>` : ""}
+          <button class="sm danger" data-act="del" data-id="${a.id}" aria-label="${t("delete")}">${icon("trash")}</button></div></td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty">${t("no_applications")}</div>`;
+  };
+  $("#app-list").onclick = async (e) => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    if (b.dataset.act === "del") {
+      if (!confirm(t("confirm_delete"))) return;
+      await api(`/api/applications/${b.dataset.id}`, { method: "DELETE" });
+    } else {
+      await api(`/api/applications/${b.dataset.id}/${b.dataset.act}`, { method: "POST" });
+      toast(t("saved"));
+    }
+    load();
+  };
+  $("#app-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    await api("/api/applications", { method: "POST", body: f });
+    e.target.reset(); load();
+  };
+  load();
+}
+
+// ---------- Uy vazifalari ----------
+async function homework() {
+  const nl = nextLesson();
+  view().innerHTML = `
+    <div class="grid two-col">
+      <div class="card"><div id="hw-list"></div></div>
+      <div class="card"><h3>${icon("plus")}${t("add_homework")}</h3>
+        <form id="hw-form">
+          <div class="field"><label>${t("hw_title")}</label><input name="title" required maxlength="120" /></div>
+          <div class="field"><label>${t("hw_desc")}</label><textarea name="description"></textarea></div>
+          <div class="field"><label>${t("hw_due")}</label><input type="date" name="due_date" required value="${iso(nl.days === 0 ? new Date(today().getTime() + 86400000 * 2) : nl.date)}" /></div>
+          <button class="primary" type="submit">${t("add")}</button>
+        </form>
+      </div>
+    </div>`;
+  const load = async () => {
+    const list = await api("/api/homework");
+    refreshBadge();
+    const td = iso(today());
+    $("#hw-list").innerHTML = list.length ? list.map((h) => `
+      <div class="hw-item" data-hw="${h.id}">
+        <div style="flex:1;min-width:0">
+          <div class="hw-top"><b>${esc(h.title)}</b>
+            <span class="pill ${h.due_date < td ? "red" : "green"}">${h.due_date < td ? t("overdue") : t("active")}</span>
+            ${h.unchecked ? `<span class="pill amber">${t("unchecked")}: ${h.unchecked}</span>` : ""}</div>
+          ${h.description ? `<div class="muted" style="margin:6px 0;white-space:pre-wrap">${esc(h.description)}</div>` : ""}
+          <div class="hw-meta"><small class="muted">${t("hw_due")}: ${fmtDate(h.due_date)}</small>
+            <div class="bar mini"><i style="width:${h.total ? (100 * h.submitted) / h.total : 0}%"></i></div>
+            <small class="muted">${t("submitted")}: ${h.submitted} / ${h.total}</small></div>
+          <div class="subs hidden"></div>
+        </div>
+        <div class="actions" style="flex-direction:column">
+          <button class="sm" data-subs="${h.id}" ${h.submitted ? "" : "disabled"}>${icon("chevron")}${t("answers")}</button>
+          <button class="sm danger" data-del="${h.id}" aria-label="${t("delete")}">${icon("trash")}</button>
+        </div></div>`).join("") : `<div class="empty">${t("no_homework")}</div>`;
+  };
+  const loadSubs = async (item, hid) => {
+    const subs = await api(`/api/homework/${hid}/submissions`);
+    item.querySelector(".subs").innerHTML = subs.map((s) => `
+      <div class="subm" data-sub="${s.id}">
+        <div class="sub-head"><b>${esc(s.name)}</b><small class="muted">${fmtDate(s.submitted_at)}</small></div>
+        <div class="answer">${esc(s.answer)}</div>
+        <div class="grade-row">
+          <div class="grades">${[1, 2, 3, 4, 5].map((g) => `<button class="sm${s.grade === g ? " sel" : ""}" data-grade="${g}">${g}</button>`).join("")}</div>
+          <input class="comment" placeholder="${t("comment_ph")}" value="${esc(s.comment)}" maxlength="300" />
+        </div>
+      </div>`).join("");
+  };
+  $("#hw-form").onsubmit = async (e) => {
+    e.preventDefault();
+    await api("/api/homework", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+    e.target.title.value = ""; e.target.description.value = ""; toast(t("saved")); load();
+  };
+  $("#hw-list").onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const item = b.closest(".hw-item");
+    if (b.dataset.del && confirm(t("confirm_delete"))) { await api(`/api/homework/${b.dataset.del}`, { method: "DELETE" }); load(); }
+    if (b.dataset.subs) {
+      const box = item.querySelector(".subs");
+      b.classList.toggle("open", box.classList.toggle("hidden") === false);
+      if (!box.classList.contains("hidden")) await loadSubs(item, b.dataset.subs);
+    }
+    if (b.dataset.grade) {
+      const sub = b.closest(".subm");
+      sub.querySelectorAll("[data-grade]").forEach((x) => x.classList.toggle("sel", x === b));
+      await saveGrade(sub);
+      toast(t("graded")); refreshBadge();
+    }
+  };
+  // Baho va izoh bitta navbat orqali saqlanadi — bir vaqtda ikki so'rov bir-birini bosib ketmaydi
+  const saveGrade = (sub) => {
+    sub._q = (sub._q || Promise.resolve()).then(() => {
+      const sel = sub.querySelector("[data-grade].sel");
+      return api(`/api/submissions/${sub.dataset.sub}`, { method: "PUT",
+        body: { grade: sel ? +sel.dataset.grade : null, comment: sub.querySelector(".comment").value } });
+    });
+    return sub._q;
+  };
+  $("#hw-list").onchange = (e) => {
+    if (!e.target.classList.contains("comment")) return;
+    const sub = e.target.closest(".subm");
+    setTimeout(async () => { await saveGrade(sub); toast(t("saved")); }, 150);
+  };
+  load();
+}
+
+// ---------- Kalendar ----------
+async function calendar() { calendarPage(await api("/api/homework")); }
+
+// ---------- Profil ----------
+async function profile() {
+  const p = state.profile;
+  view().innerHTML = `<div class="grid" style="gap:16px">
+    <div class="card" style="max-width:560px">
+    <div class="profile"><div class="avatar big">${esc(p.name[0]?.toUpperCase() || "U")}</div>
+      <div><h2>${esc(p.name)}</h2><div class="muted">@${esc(p.username)}</div>
+      <small class="muted">${t("registered")}: ${fmtDate(p.registered_at)}</small></div></div>
+    <form id="pf">
+      <div class="field"><label>${t("name")}</label><input name="name" value="${esc(p.name)}" required maxlength="80" /></div>
+      <div class="field"><label>${t("username")} (${t("login_word")})</label><input name="username" value="${esc(p.username)}" required maxlength="40" /></div>
+      <div class="field"><label>${t("registered")}</label><input value="${fmtDate(p.registered_at)}" disabled /></div>
+      <div class="save-bar"><button type="button" id="pf-cancel">${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div>
+    </form></div>
+    ${passwordCardHtml()}</div>`;
+  $("#pf-cancel").onclick = () => profile();
+  $("#pf").onsubmit = async (e) => {
+    e.preventDefault();
+    state.profile = await api("/api/profile", { method: "PUT", body: Object.fromEntries(new FormData(e.target)) });
+    renderMe(); toast(t("saved")); profile();
+  };
+  bindPasswordForm("/api/profile/password", async () => { state.profile = await api("/api/profile"); });
+}
+
+// ---------- Sozlamalar ----------
+function settings() { settingsPage("/api/settings"); }
+
+// ================== START ==================
+(async function init() {
+  await bootPortal("/api/profile");
+  renderMe();
+  route();
+})();

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI O'rganamiz — kursga yozilish</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    body { display: grid; place-items: center; min-height: 100vh; padding: 20px; }
+    .card { width: 100%; max-width: 440px; }
+    h1 { margin: 0 0 6px; font-family: var(--display); font-weight: 600; font-size: 24px; }
+    .card::before { content:""; position:absolute; inset:-1px; border-radius:inherit; padding:1px; pointer-events:none; background: linear-gradient(140deg, #6366F1, transparent 40%, transparent 60%, #22D3EE); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+    input, textarea { width: 100%; }
+    button { width: 100%; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
+      <img src="/static/logo.svg" alt="" style="width:52px;height:52px" />
+      <div><div class="brand-name" style="font-size:22px">AI <span>O'rganamiz</span></div>
+      <small class="muted">Sun'iy intellektni birga o'rganamiz</small></div></div>
+    <h1>Kursga yozilish</h1>
+    <p class="muted">Ma'lumotlaringizni qoldiring — ustoz siz bilan bog'lanadi.</p>
+    <form id="f">
+      <div class="field"><label>Ism familiya</label><input name="name" required maxlength="80" /></div>
+      <div class="field"><label>Telefon</label><input name="phone" required placeholder="+998..." /></div>
+      <div class="field"><label>Izoh (ixtiyoriy)</label><textarea name="note"></textarea></div>
+      <button class="primary" type="submit">Yuborish</button>
+    </form>
+    <p id="ok" class="hidden" style="font-size:18px">✅ Arizangiz qabul qilindi! Tez orada bog'lanamiz.</p>
+  </div>
+  <script>
+    document.getElementById("f").onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/applications", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
+      });
+      if (res.ok) { e.target.classList.add("hidden"); document.getElementById("ok").classList.remove("hidden"); }
+      else alert("Xatolik. Qaytadan urinib ko'ring.");
+    };
+  </script>
+</body>
+</html>

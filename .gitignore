@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+crm.db
+crm.db-*
+backups/
+.DS_Store

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark" data-portal="student">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI O'rganamiz</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&display=swap" />
+  <link id="font-link" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="/static/chart.umd.js"></script>
+</head>
+<body>
+  <canvas id="net" aria-hidden="true"></canvas>
+
+  <header class="appbar">
+    <a class="brand" href="#dashboard" aria-label="AI O'rganamiz">
+      <img class="logo" src="/static/logo.svg" alt="" />
+      <div><div class="brand-name">AI <span>O'rganamiz</span><span class="role-chip" data-t="role_student"></span></div><small data-t="tagline"></small></div>
+    </a>
+    <div class="appbar-right">
+      <a class="me" id="me" href="#profile"></a>
+      <button class="icon-btn" id="logout" data-t-title="logout"><i data-icon="logout"></i></button>
+    </div>
+  </header>
+
+  <div class="s-layout">
+    <div class="dock">
+      <nav id="nav">
+        <a href="#dashboard" data-page="dashboard"><i data-icon="home"></i><span data-t="nav_overview"></span></a>
+        <a href="#homework" data-page="homework"><i data-icon="book"></i><span data-t="nav_homework"></span><b id="hw-badge" class="badge hidden"></b></a>
+        <a href="#attendance" data-page="attendance"><i data-icon="check"></i><span data-t="nav_attendance"></span></a>
+        <a href="#payments" data-page="payments"><i data-icon="card"></i><span data-t="nav_payments"></span></a>
+        <a href="#calendar" data-page="calendar"><i data-icon="calendar"></i><span data-t="nav_calendar"></span></a>
+        <a href="#profile" data-page="profile"><i data-icon="user"></i><span data-t="nav_profile"></span></a>
+        <a href="#settings" data-page="settings"><i data-icon="sliders"></i><span data-t="nav_settings"></span></a>
+        <a href="#help" data-page="help"><i data-icon="help"></i><span data-t="nav_help"></span></a>
+      </nav>
+    </div>
+    <main class="s-main">
+      <header class="topbar"><h1 id="page-title"></h1></header>
+      <section id="view"></section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/common.js"></script>
+  <script src="/static/help.js"></script>
+  <script src="/static/student.js"></script>
+</body>
+</html>

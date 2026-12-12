@@ -1,0 +1,146 @@
+"""SQLite ma'lumotlar bazasi: jadvallar, migratsiyalar va parollar."""
+import hashlib
+import os
+import secrets
+import sqlite3
+from datetime import date
+from pathlib import Path
+
+# CRM_ENV=production  -> haqiqiy ishlatish: demo yo'q, standart parol yo'q
+PRODUCTION = os.environ.get("CRM_ENV", "").lower() == "production"
+DB_PATH = Path(os.environ.get("CRM_DB") or Path(__file__).parent / "crm.db")
+DEFAULT_TEACHER_PASSWORD = "ustoz123"   # faqat kompyuterda sinash uchun
+
+
+def get_conn() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+# ---------- parollar (pbkdf2, qo'shimcha kutubxonasiz) ----------
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    h = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 200_000).hex()
+    return f"{salt}${h}"
+
+
+def check_password(password: str, stored: str | None) -> bool:
+    if not stored or "$" not in stored:
+        return False
+    salt, h = stored.split("$", 1)
+    test = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 200_000).hex()
+    return secrets.compare_digest(test, h)
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS teacher (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL,
+    username TEXT NOT NULL,
+    registered_at TEXT NOT NULL,
+    theme TEXT NOT NULL DEFAULT 'dark',
+    lang TEXT NOT NULL DEFAULT 'uz',
+    font TEXT NOT NULL DEFAULT 'Inter'
+);
+
+CREATE TABLE IF NOT EXISTS students (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    phone TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS attendance (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    present INTEGER NOT NULL,
+    UNIQUE (student_id, date)
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,           -- 'YYYY-MM'
+    paid INTEGER NOT NULL,
+    UNIQUE (student_id, month)
+);
+
+CREATE TABLE IF NOT EXISTS homework (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    due_date TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS applications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    phone TEXT DEFAULT '',
+    note TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new',   -- new / accepted / rejected
+    created_at TEXT NOT NULL
+);
+
+-- o'quvchi topshirgan uy vazifalari
+CREATE TABLE IF NOT EXISTS submissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    homework_id INTEGER NOT NULL REFERENCES homework(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    answer TEXT NOT NULL,
+    submitted_at TEXT NOT NULL,
+    grade INTEGER,                 -- 1..5, ustoz qo'yadi
+    comment TEXT DEFAULT '',
+    UNIQUE (homework_id, student_id)
+);
+
+-- kirish sessiyalari (ustoz va o'quvchilar)
+CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    role TEXT NOT NULL,            -- teacher / student
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+"""
+
+# Eski bazaga yangi ustunlarni qo'shish (ma'lumotlar saqlanib qoladi)
+MIGRATIONS = {
+    "teacher": {"password_hash": "TEXT"},
+    "students": {
+        "login": "TEXT",
+        "password_hash": "TEXT",
+        "theme": "TEXT NOT NULL DEFAULT 'dark'",
+        "lang": "TEXT NOT NULL DEFAULT 'uz'",
+        "font": "TEXT NOT NULL DEFAULT 'Inter'",
+    },
+}
+
+
+def init_db() -> None:
+    with get_conn() as conn:
+        conn.executescript(SCHEMA)
+        for table, cols in MIGRATIONS.items():
+            have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+            for col, typ in cols.items():
+                if col not in have:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_students_login ON students(login)")
+        if not conn.execute("SELECT 1 FROM teacher WHERE id = 1").fetchone():
+            conn.execute(
+                "INSERT INTO teacher (id, name, username, registered_at) VALUES (1, ?, ?, ?)",
+                ("Ustoz", "ustoz", date.today().isoformat()),
+            )
+        row = conn.execute("SELECT password_hash FROM teacher WHERE id = 1").fetchone()
+        # Serverda (production) standart parol qo'yilmaydi: `python manage.py setpass` bilan o'rnatiladi
+        if not row["password_hash"] and not PRODUCTION:
+            conn.execute("UPDATE teacher SET password_hash = ? WHERE id = 1",
+                         (hash_password(DEFAULT_TEACHER_PASSWORD),))
+
+
+def uses_default_password() -> bool:
+    with get_conn() as conn:
+        row = conn.execute("SELECT password_hash FROM teacher WHERE id = 1").fetchone()
+    return check_password(DEFAULT_TEACHER_PASSWORD, row["password_hash"])

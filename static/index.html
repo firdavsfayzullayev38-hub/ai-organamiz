@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI O'rganamiz</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&display=swap" />
+  <link id="font-link" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="/static/chart.umd.js"></script>
+</head>
+<body>
+  <canvas id="net" aria-hidden="true"></canvas>
+
+  <header class="appbar">
+    <a class="brand" href="#dashboard" aria-label="AI O'rganamiz">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#6366F1"/><stop offset=".55" stop-color="#8B5CF6"/><stop offset="1" stop-color="#06B6D4"/>
+          </linearGradient>
+          <radialGradient id="lg-glow" cx=".3" cy=".25" r=".8">
+            <stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" rx="18" fill="url(#lg-bg)"/>
+        <rect width="64" height="64" rx="18" fill="url(#lg-glow)"/>
+        <g stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round">
+          <path d="M26 33 L44 20"/><path d="M26 33 L46 38"/><path d="M44 20 L46 38"/><path d="M46 38 L38 49"/>
+        </g>
+        <g fill="#fff"><circle class="node" cx="44" cy="20" r="4"/><circle class="node" cx="46" cy="38" r="3.4"/><circle class="node" cx="38" cy="49" r="2.6"/></g>
+        <path class="spark" d="M24 14 C25.4 25 27 26.6 38 28 C27 29.4 25.4 31 24 42 C22.6 31 21 29.4 10 28 C21 26.6 22.6 25 24 14 Z" fill="#fff"/>
+        <path d="M15 44 C15.6 48 16 48.4 20 49 C16 49.6 15.6 50 15 54 C14.4 50 14 49.6 10 49 C14 48.4 14.4 48 15 44 Z" fill="#fff" fill-opacity=".8"/>
+      </svg>
+      <div><div class="brand-name">AI <span>O'rganamiz</span></div><small data-t="tagline"></small></div>
+    </a>
+    <div class="appbar-right">
+      <a class="me" id="me" href="#profile"></a>
+      <button class="icon-btn" id="logout" data-t-title="logout"><i data-icon="logout"></i></button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <nav id="nav">
+        <a href="#dashboard" data-page="dashboard"><i data-icon="home"></i><span data-t="nav_dashboard"></span></a>
+        <a href="#attendance" data-page="attendance"><i data-icon="check"></i><span data-t="nav_attendance"></span></a>
+        <a href="#payments" data-page="payments"><i data-icon="card"></i><span data-t="nav_payments"></span></a>
+        <a href="#students" data-page="students"><i data-icon="users"></i><span data-t="nav_students"></span></a>
+        <a href="#applications" data-page="applications"><i data-icon="inbox"></i><span data-t="nav_applications"></span><b id="apps-badge" class="badge hidden"></b></a>
+        <a href="#homework" data-page="homework"><i data-icon="book"></i><span data-t="nav_homework"></span><b id="hw-badge" class="badge amber hidden"></b></a>
+        <a href="#calendar" data-page="calendar"><i data-icon="calendar"></i><span data-t="nav_calendar"></span></a>
+        <div class="nav-sep"></div>
+        <a href="#profile" data-page="profile"><i data-icon="user"></i><span data-t="nav_profile"></span></a>
+        <a href="#settings" data-page="settings"><i data-icon="sliders"></i><span data-t="nav_settings"></span></a>
+        <a href="#help" data-page="help"><i data-icon="help"></i><span data-t="nav_help"></span></a>
+      </nav>
+    </aside>
+    <main>
+      <header class="topbar"><h1 id="page-title"></h1></header>
+      <section id="view"></section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/common.js"></script>
+  <script src="/static/help.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

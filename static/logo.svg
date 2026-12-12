@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366F1"/>
+      <stop offset="0.55" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#06B6D4"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.25" r="0.8">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#bg)"/>
+  <rect width="64" height="64" rx="18" fill="url(#glow)"/>
+  <!-- neyron tarmoq -->
+  <g stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round">
+    <path d="M26 33 L44 20"/>
+    <path d="M26 33 L46 38"/>
+    <path d="M44 20 L46 38"/>
+    <path d="M46 38 L38 49"/>
+  </g>
+  <g fill="#fff">
+    <circle cx="44" cy="20" r="4"/>
+    <circle cx="46" cy="38" r="3.4"/>
+    <circle cx="38" cy="49" r="2.6"/>
+  </g>
+  <!-- AI uchqun (sparkle) -->
+  <path d="M24 14 C25.4 25 27 26.6 38 28 C27 29.4 25.4 31 24 42 C22.6 31 21 29.4 10 28 C21 26.6 22.6 25 24 14 Z" fill="#fff"/>
+  <path d="M15 44 C15.6 48 16 48.4 20 49 C16 49.6 15.6 50 15 54 C14.4 50 14 49.6 10 49 C14 48.4 14.4 48 15 44 Z" fill="#fff" fill-opacity=".8"/>
+</svg>
