@@ -2,21 +2,55 @@
 
 FastAPI + SQLite + чистый HTML/CSS/JS (без сборки). Один сервер, одна база, два кабинета.
 
-## Запуск
+## 🌐 Сайт в интернете
 
-Самый простой способ — одной командой (создаст venv, поставит пакеты и откроет Chrome):
+| Кто | Ссылка |
+|---|---|
+| Учитель | https://fedyaai.pythonanywhere.com |
+| Ученик | https://fedyaai.pythonanywhere.com/student |
+| Заявка на курс (без входа) | https://fedyaai.pythonanywhere.com/apply |
+
+Хостинг: PythonAnywhere (бесплатный тариф, аккаунт `fedyaAi`), код — GitHub `firdavsfayzullayev38-hub/ai-organamiz`.
+Логин учителя — `ustoz`, пароль задаётся командой `manage.py setpass` (стандартного пароля на сервере нет).
+
+### ⏰ Раз в месяц — продлить сайт
+
+PythonAnywhere → вкладка **Web** → кнопка **«Run until 1 month from today»**.
+Без этого бесплатный сайт отключится (за неделю до этого приходит письмо).
+
+### 🔄 Обновить сайт после изменений в коде
+
+1. Отправить изменения в GitHub (`git push`).
+2. PythonAnywhere → **Consoles** → Bash:
+   ```bash
+   cd ~/ai-organamiz && git pull && venv/bin/pip install -q -r requirements.txt
+   ```
+3. Вкладка **Web** → **Reload fedyaAi.pythonanywhere.com**.
+
+### 🔑 Пароль учителя и резервная копия (в консоли PythonAnywhere)
+
+```bash
+cd ~/ai-organamiz
+CRM_ENV=production venv/bin/python manage.py setpass   # сменить пароль учителя
+CRM_ENV=production venv/bin/python manage.py backup    # копия базы в backups/
+```
+
+Если ученик забыл пароль — учитель нажимает **Yangi parol** в разделе «O'quvchilar».
+
+## 💻 Запуск на своём компьютере
+
+В Antigravity / VS Code: откройте **run.py** и нажмите ▶ (Run Python File) справа вверху —
+сервер запустится, а в Chrome откроются входы учителя и ученика. Остановить: Ctrl+C в терминале.
+
+Из терминала:
 
 ```bash
 bash start.sh --open
 ```
 
-В Antigravity / VS Code: откройте **run.py** и нажмите ▶ (Run Python File) справа вверху —
-сервер запустится, а в Chrome откроются входы учителя и ученика. Остановить: Ctrl+C в терминале.
-
 Вручную:
 
 ```bash
-cd teacher-crm
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -24,18 +58,13 @@ python seed.py            # (необязательно) демо-данные
 uvicorn main:app --reload
 ```
 
-| Кто | Адрес | Вход |
-|---|---|---|
-| Учитель | http://127.0.0.1:8000 | `ustoz` / `ustoz123` — **смените пароль в Профиле** |
-| Ученик | http://127.0.0.1:8000/student | логин и пароль выдаёт учитель |
-| Заявка на курс | http://127.0.0.1:8000/apply | без входа |
-
-С демо-данными (`python seed.py`) есть ученик `aziz` / `aziz123`.
+Локально: учитель `ustoz` / `ustoz123`, демо-ученик `aziz` / `aziz123` (после `python seed.py`).
+Это только для компьютера — на сервере (`CRM_ENV=production`) демо и стандартного пароля нет.
 
 ## Как ученик получает доступ
 
 1. Учитель → **O'quvchilar** → кнопка **Kirish berish** у ученика.
-2. Появится логин (номер телефона без «+») и пароль — кнопка **Nusxa olish** копирует всё сразу.
+2. Появится логин (номер телефона без «+») и пароль — **Nusxa olish** копирует всё сразу вместе со ссылкой.
 3. Учитель отправляет это ученику. Пароль показывается один раз; если забыли — **Yangi parol**.
 
 ## Кабинет учителя (фиолетовый)
@@ -50,12 +79,21 @@ uvicorn main:app --reload
 
 Учитель и ученик могут быть залогинены в одном браузере одновременно — сессии хранятся раздельно.
 
+## Безопасность
+
+- Пароли хранятся только в виде хеша (PBKDF2), cookie — `HttpOnly`, на сервере ещё и `Secure` (HTTPS).
+- Защита от подбора: 8 неверных попыток на один логин за 10 минут → временная блокировка
+  (на весь IP — 40, чтобы не блокировать учебный центр с одним интернетом).
+- На сервере выключена страница `/docs` и демо-данные.
+
 ## Структура
 
 ```
 main.py        — API: вход, учитель (/api/...), ученик (/api/me/...)
 database.py    — таблицы, миграции, хеширование паролей
-seed.py        — демо-данные
+manage.py      — setpass / setuser / backup
+wsgi.py        — вход для PythonAnywhere (через a2wsgi)
+seed.py        — демо-данные (только локально)
 run.py         — запуск кнопкой ▶ в Antigravity / VS Code (+ открывает Chrome)
 start.sh       — то же из терминала: bash start.sh --open
 static/
@@ -69,5 +107,4 @@ static/
   style.css    — стили, тёмная / светлая тема
 ```
 
-Старая база `crm.db` обновится сама при запуске — данные сохранятся.
-API-документация: http://127.0.0.1:8000/docs
+Старая база `crm.db` обновляется сама при запуске — данные сохраняются.
