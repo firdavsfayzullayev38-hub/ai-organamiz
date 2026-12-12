@@ -45,6 +45,16 @@
     .shake { animation: shake .4s; }
     @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
     .foot { margin-top: 22px; font-size: 13px; color: var(--muted); }
+    .pk-btn { width: 100%; padding: 13px; font-size: 15px; font-weight: 600; gap: 10px; }
+    .pk-btn .ico { width: 22px; height: 22px; color: var(--primary); }
+    .pk-btn:hover { box-shadow: var(--glow); }
+    .mfa { text-align: center; animation: enter .4s cubic-bezier(.2, .8, .2, 1); }
+    .mfa h3 { font-family: var(--display); font-weight: 600; font-size: 20px; margin: 14px 0 6px; }
+    .mfa-face { width: 84px; height: 84px; margin: 0 auto; border-radius: 26px; display: grid; place-items: center;
+      background: var(--primary-soft); border: 1px solid var(--border); box-shadow: var(--glow); animation: pulse 2s ease-in-out infinite; }
+    .mfa-face .ico { width: 44px; height: 44px; color: var(--primary); }
+    .pk-back { width: 100%; margin-top: 8px; background: none; border: none; color: var(--muted); }
+    .hidden-form #f, .hidden-form .roles, .hidden-form #pk-or, .hidden-form #pk-login, .hidden-form .foot, .hidden-form > h2, .hidden-form > p.muted { display: none; }
     .foot a { color: var(--primary); }
     @media (max-width: 820px) {
       .shell { grid-template-columns: 1fr; }
@@ -88,6 +98,16 @@
         <p class="err" id="err" role="alert"></p>
         <button class="primary" type="submit"><span data-t="sign_in"></span></button>
       </form>
+      <div class="or" id="pk-or"><span data-t="or_word"></span></div>
+      <button class="pk-btn" id="pk-login" type="button"><i data-icon="face"></i><span data-t="passkey_login_btn"></span></button>
+      <div id="mfa" class="mfa hidden">
+        <div class="mfa-face"><i data-icon="face"></i></div>
+        <h3 data-t="mfa_title"></h3>
+        <p class="muted" data-t="mfa_text"></p>
+        <p class="err" id="mfa-err" role="alert"></p>
+        <button class="primary" id="mfa-go" type="button" style="width:100%"><span data-t="mfa_btn"></span></button>
+        <button class="pk-back" id="mfa-back" type="button" data-t="cancel"></button>
+      </div>
       <div class="foot"><span id="hint" data-t="forgot_hint"></span><br><a href="/apply" data-t="apply_link"></a></div>
     </section>
   </main>
@@ -117,14 +137,34 @@
     };
     document.querySelectorAll("[data-role]").forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
     document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => setLang(b.dataset.l)));
+    const shake = () => { const card = $(".shell"); card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake"); };
+    const side = $(".form-side");
+    // Ustozning 2-qadami: parol to'g'ri, endi Face ID
+    const runMfa = async () => {
+      $("#mfa-err").textContent = ""; $("#mfa-go").disabled = true;
+      try { location.href = (await passkeyLogin("teacher", true)).redirect; }
+      catch (e) { $("#mfa-err").textContent = passkeyErr(e); }
+      finally { $("#mfa-go").disabled = false; }
+    };
+    const showMfa = () => { side.classList.add("hidden-form"); $("#mfa").classList.remove("hidden"); runMfa(); };
+    $("#mfa-go").onclick = runMfa;
+    $("#mfa-back").onclick = () => { side.classList.remove("hidden-form"); $("#mfa").classList.add("hidden"); };
+    // Parolsiz kirish
+    if (!passkeySupported()) { $("#pk-or").style.display = "none"; $("#pk-login").style.display = "none"; }
+    $("#pk-login").onclick = async () => {
+      $("#err").textContent = "";
+      try { location.href = (await passkeyLogin(role)).redirect; }
+      catch (e) { $("#err").textContent = passkeyErr(e); shake(); }
+    };
     $("#f").onsubmit = async (e) => {
       e.preventDefault();
       const body = { role, ...Object.fromEntries(new FormData(e.target)) };
       const res = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (res.ok) { location.href = (await res.json()).redirect; return; }
+      if (res.ok) { const j = await res.json(); if (j.mfa) return showMfa(); location.href = j.redirect; return; }
       $("#err").textContent = t(res.status === 429 ? "err_too_many_attempts" : "err_wrong_login_or_password");
-      const card = $(".shell"); card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+      shake();
     };
+    document.querySelectorAll("i[data-icon]").forEach((el) => (el.outerHTML = icon(el.dataset.icon)));
     startNetwork();
     setLang(lang);
   </script>

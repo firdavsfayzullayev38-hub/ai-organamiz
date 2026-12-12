@@ -3,6 +3,8 @@
   python manage.py setpass            — ustoz parolini o'rnatish / almashtirish
   python manage.py setuser <username> — ustoz loginini o'zgartirish
   python manage.py backup             — bazaning zaxira nusxasi (backups/ papkasiga)
+  python manage.py reset-passkeys     — ustozning barcha Face ID kalitlarini o'chirish
+                                         (telefon yo'qolsa — keyin faqat parol bilan kiriladi)
 """
 import getpass
 import shutil
@@ -44,6 +46,13 @@ def backup() -> None:
     print(f"Zaxira: {out}")
 
 
+def reset_passkeys() -> None:
+    with get_conn() as c:
+        n = c.execute("DELETE FROM passkeys WHERE role = 'teacher'").rowcount
+        c.execute("DELETE FROM sessions WHERE role = 'teacher'")
+    print(f"O'chirildi: {n} ta Face ID kaliti. Endi ustoz parol bilan kiradi va yangi Face ID qo'shadi.")
+
+
 if __name__ == "__main__":
     init_db()
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -53,5 +62,7 @@ if __name__ == "__main__":
         setuser(sys.argv[2])
     elif cmd == "backup":
         backup()
+    elif cmd == "reset-passkeys":
+        reset_passkeys()
     else:
         print(__doc__)

@@ -130,6 +130,31 @@ CREATE TABLE IF NOT EXISTS online_orders (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_online_ext ON online_orders(provider, ext_id);
 
+-- Face ID / barmoq izi kalitlari (WebAuthn passkeys). Yuz rasmi saqlanmaydi —
+-- faqat qurilma bergan ochiq kalit.
+CREATE TABLE IF NOT EXISTS passkeys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    role TEXT NOT NULL,               -- teacher / student
+    user_id INTEGER NOT NULL,
+    cred_id TEXT NOT NULL UNIQUE,     -- base64url
+    public_key BLOB NOT NULL,
+    sign_count INTEGER NOT NULL DEFAULT 0,
+    transports TEXT DEFAULT '',
+    name TEXT DEFAULT '',
+    created_at TEXT NOT NULL,
+    last_used TEXT
+);
+
+-- WebAuthn bir martalik "challenge"lari (5 daqiqa amal qiladi)
+CREATE TABLE IF NOT EXISTS wa_challenges (
+    token TEXT PRIMARY KEY,
+    challenge TEXT NOT NULL,
+    role TEXT NOT NULL,
+    user_id INTEGER,
+    purpose TEXT NOT NULL,            -- register / login / mfa
+    created_at INTEGER NOT NULL
+);
+
 -- kirish sessiyalari (ustoz va o'quvchilar)
 CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,

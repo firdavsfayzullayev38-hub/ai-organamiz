@@ -75,6 +75,18 @@ os.environ["UZUM_PASSWORD"] = "..."
 Для теста Payme можно добавить `os.environ["PAYME_TEST"] = "1"` (песочница test.paycom.uz).
 ⚠️ Поля Uzum сверить с документацией, которую даст менеджер Uzum (их протокол закрытый).
 
+## 🙂 Вход по Face ID / отпечатку (passkeys)
+
+- Ученик или учитель: **Профиль → «Face ID qo'shish»** → дальше на странице входа кнопка
+  «Face ID / barmoq izi bilan kirish» — без пароля. Фото лица на сайт не отправляется: проверяет сам телефон,
+  сайт хранит только открытый ключ.
+- **Учитель:** если у него добавлен Face ID, вход по паролю **обязательно** просит Face ID вторым шагом.
+- Потерян телефон → в консоли PythonAnywhere:
+  `CRM_ENV=production venv/bin/python manage.py reset-passkeys` — ключи учителя удаляются, вход снова по паролю.
+- «Yangi parol» у ученика удаляет и его Face ID.
+- На сервере в WSGI-файле должен быть `os.environ["SITE_URL"] = "https://fedyaai.pythonanywhere.com"` —
+  Face ID привязан к этому адресу.
+
 ## 💻 Запуск на своём компьютере
 
 В Antigravity / VS Code: откройте **run.py** и нажмите ▶ (Run Python File) справа вверху —
@@ -129,8 +141,9 @@ uvicorn main:app --reload
 ```
 main.py        — API: вход, учитель (/api/...), ученик (/api/me/...)
 database.py    — таблицы, миграции, хеширование паролей
-manage.py      — setpass / setuser / backup
+manage.py      — setpass / setuser / backup / reset-passkeys
 billing.py     — оплата: карта + «Я оплатил», Click / Payme / Uzum
+passkeys.py    — вход по Face ID / отпечатку (WebAuthn), 2-й шаг для учителя
 wsgi.py        — вход для PythonAnywhere (через a2wsgi)
 seed.py        — демо-данные (только локально)
 run.py         — запуск кнопкой ▶ в Antigravity / VS Code (+ открывает Chrome)

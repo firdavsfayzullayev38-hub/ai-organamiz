@@ -93,6 +93,7 @@ const ICONS = {
   copy: "M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
   chevron: "M6 9l6 6 6-6",
   clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
+  face: "M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 10v1M15 10v1M12 10v3h-1M9 16c1.7 1.3 4.3 1.3 6 0",
   help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01",
 };
 const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
@@ -346,4 +347,73 @@ function settingsPage(saveUrl) {
     }
   };
   render();
+}
+
+
+// ================== Face ID / barmoq izi (WebAuthn passkeys) ==================
+const b64uToBuf = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); const b = atob(s + "===".slice((s.length + 3) % 4)); return Uint8Array.from(b, (ch) => ch.charCodeAt(0)).buffer; };
+const bufToB64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const passkeySupported = () => !!(window.PublicKeyCredential && navigator.credentials);
+const deviceName = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : "Face ID"; };
+
+async function postJSON(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "error");
+  return j;
+}
+const passkeyErr = (e) => e && e.name === "NotAllowedError" ? t("passkey_cancelled")
+  : t("err_" + String(e && e.message || "").replace(/\W+/g, "_").toLowerCase(), {}, t("error"));
+
+async function createPasskey(role) {
+  const o = await postJSON("/api/passkeys/register/options", { role });
+  const cred = await navigator.credentials.create({ publicKey: {
+    ...o, challenge: b64uToBuf(o.challenge), user: { ...o.user, id: b64uToBuf(o.user.id) },
+    excludeCredentials: (o.excludeCredentials || []).map((x) => ({ ...x, id: b64uToBuf(x.id) })) } });
+  const credential = { id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type,
+    authenticatorAttachment: cred.authenticatorAttachment || undefined,
+    clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+    response: { clientDataJSON: bufToB64u(cred.response.clientDataJSON), attestationObject: bufToB64u(cred.response.attestationObject),
+      transports: cred.response.getTransports ? cred.response.getTransports() : [] } };
+  return postJSON("/api/passkeys/register/verify", { role, credential, name: deviceName() });
+}
+
+async function passkeyLogin(role, mfa = false) {
+  const o = await postJSON("/api/auth/passkey/options", { role, mfa });
+  const a = await navigator.credentials.get({ publicKey: {
+    ...o, challenge: b64uToBuf(o.challenge), allowCredentials: (o.allowCredentials || []).map((x) => ({ ...x, id: b64uToBuf(x.id) })) } });
+  const credential = { id: a.id, rawId: bufToB64u(a.rawId), type: a.type,
+    clientExtensionResults: a.getClientExtensionResults ? a.getClientExtensionResults() : {},
+    response: { clientDataJSON: bufToB64u(a.response.clientDataJSON), authenticatorData: bufToB64u(a.response.authenticatorData),
+      signature: bufToB64u(a.response.signature), userHandle: a.response.userHandle ? bufToB64u(a.response.userHandle) : null } };
+  return postJSON("/api/auth/passkey/verify", { role, mfa, credential });
+}
+
+// Profil kartasi: qo'shilgan Face ID'lar ro'yxati
+function passkeysCardHtml() {
+  return `<div class="card" style="max-width:560px"><h3>${icon("face")}${t("passkey_title")}</h3>
+    <p class="muted" style="margin-top:0;font-size:14px">${t(PORTAL === "teacher" ? "passkey_hint_teacher" : "passkey_hint_student")}</p>
+    <div id="pk-list"></div>
+    <div class="save-bar"><button class="primary" id="pk-add">${icon("face")}${t("passkey_add")}</button></div></div>`;
+}
+async function bindPasskeys(after) {
+  const load = async () => {
+    const list = await api(`/api/passkeys?role=${PORTAL}`);
+    $("#pk-list").innerHTML = list.length ? list.map((k) => `<div class="cred"><span>${icon("face")} <b>${esc(k.name)}</b>
+        <small class="muted"> · ${fmtDate(k.created_at)}${k.last_used ? ` · ${t("passkey_last_used")}: ${fmtDate(k.last_used)}` : ""}</small></span>
+        <button class="sm danger" data-pk="${k.id}" aria-label="${t("delete")}">${icon("trash")}</button></div>`).join("")
+      : `<div class="cred"><span class="muted">${t("passkey_none")}</span></div>`;
+  };
+  $("#pk-add").onclick = async () => {
+    if (!passkeySupported()) return toast(t("passkey_unsupported"), "bad");
+    const b = $("#pk-add"); b.disabled = true;
+    try { await createPasskey(PORTAL); toast(t("passkey_added")); await load(); after && after(); }
+    catch (e) { toast(passkeyErr(e), "bad"); }
+    finally { b.disabled = false; }
+  };
+  $("#pk-list").onclick = async (e) => {
+    const b = e.target.closest("[data-pk]");
+    if (b && confirm(t("passkey_delete_confirm"))) { await api(`/api/passkeys/${b.dataset.pk}?role=${PORTAL}`, { method: "DELETE" }); await load(); after && after(); }
+  };
+  load();
 }

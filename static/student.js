@@ -248,8 +248,9 @@ function profile() {
       <div class="cred"><span>${t("your_teacher")}</span><b>${esc(p.teacher)}</b></div>
       <div class="cred"><span>${t("students_in_group")}</span><b>${p.group_size}</b></div>
     </div>
-    ${passwordCardHtml()}</div>`;
+    <div class="grid" style="gap:16px">${passkeysCardHtml()}${passwordCardHtml()}</div></div>`;
   bindPasswordForm("/api/me/password");
+  bindPasskeys();
 }
 
 // ---------- Sozlamalar ----------

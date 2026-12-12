@@ -172,14 +172,27 @@ def login(body: LoginIn, request: Request, response: Response):
             FAILS[key].append(time.time()); FAILS["ip|" + ip].append(time.time())
             raise HTTPException(401, "Wrong login or password")
         FAILS.pop(key, None)
+        # Ustozda Face ID kaliti bo'lsa — parol yetarli emas, ikkinchi qadam talab qilinadi
+        if body.role == "teacher" and c.execute(
+                "SELECT 1 FROM passkeys WHERE role = 'teacher' AND user_id = ?", (r["id"],)).fetchone():
+            mfa = secrets.token_urlsafe(32)
+            c.execute("""INSERT INTO wa_challenges (token, challenge, role, user_id, purpose, created_at)
+                         VALUES (?, '', 'teacher', ?, 'mfa-pending', ?)""", (mfa, r["id"], int(time.time())))
+            response.set_cookie("mfa", mfa, httponly=True, samesite="strict", secure=PRODUCTION, max_age=300)
+            return {"ok": True, "mfa": True}
+    start_session(response, body.role, r["id"])
+    return {"ok": True, "redirect": "/" if body.role == "teacher" else "/student"}
+
+
+def start_session(response: Response, role: str, user_id: int) -> None:
+    with get_conn() as c:
         old = (datetime.now() - timedelta(days=30)).isoformat(timespec="seconds")
         c.execute("DELETE FROM sessions WHERE created_at < ?", (old,))
         token = secrets.token_urlsafe(32)
         c.execute("INSERT INTO sessions (token, role, user_id, created_at) VALUES (?, ?, ?, ?)",
-                  (token, body.role, r["id"], now()))
-    response.set_cookie(COOKIES[body.role], token, httponly=True, samesite="lax", secure=PRODUCTION,
+                  (token, role, user_id, now()))
+    response.set_cookie(COOKIES[role], token, httponly=True, samesite="lax", secure=PRODUCTION,
                         max_age=60 * 60 * 24 * 30)
-    return {"ok": True, "redirect": "/" if body.role == "teacher" else "/student"}
 
 
 class LogoutIn(BaseModel):
@@ -206,6 +219,8 @@ def get_profile():
         r = dict(c.execute("SELECT * FROM teacher WHERE id = 1").fetchone())
     r.pop("password_hash", None)
     r["default_password"] = uses_default_password()
+    with get_conn() as c:
+        r["passkeys"] = c.execute("SELECT COUNT(*) FROM passkeys WHERE role = 'teacher' AND user_id = 1").fetchone()[0]
     return r
 
 
@@ -272,6 +287,7 @@ def delete_student(sid: int):
         if c.execute("DELETE FROM students WHERE id = ?", (sid,)).rowcount == 0:
             raise HTTPException(404, "Student not found")
         c.execute("DELETE FROM sessions WHERE role = 'student' AND user_id = ?", (sid,))
+        c.execute("DELETE FROM passkeys WHERE role = 'student' AND user_id = ?", (sid,))
     return {"ok": True}
 
 
@@ -291,6 +307,7 @@ def give_access(sid: int):
         c.execute("UPDATE students SET login = ?, password_hash = ? WHERE id = ?",
                   (login_, hash_password(password), sid))
         c.execute("DELETE FROM sessions WHERE role = 'student' AND user_id = ?", (sid,))
+        c.execute("DELETE FROM passkeys WHERE role = 'student' AND user_id = ?", (sid,))   # yangi parol = to'liq qayta tiklash
     return {"login": login_, "password": password}
 
 
@@ -565,6 +582,12 @@ app.include_router(s_api)
 from billing import router as billing_router  # noqa: E402  (auth funksiyalari yuqorida aniqlangan)
 
 app.include_router(billing_router)
+
+
+# ================== Face ID (WebAuthn passkeys) ==================
+from passkeys import router as passkeys_router  # noqa: E402
+
+app.include_router(passkeys_router)
 
 
 # ================== Sahifalar ==================

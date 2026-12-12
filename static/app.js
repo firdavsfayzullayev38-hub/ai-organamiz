@@ -21,8 +21,11 @@ const route = createRouter(PAGES, "dashboard");
 // ================== PAGES ==================
 
 function passwordBanner() {
-  if (!state.profile.default_password) return "";
-  return `<a class="card warn-banner" href="#profile">${icon("lock")}<div><b>${t("default_pw_title")}</b><small>${t("default_pw_text")}</small></div></a>`;
+  if (state.profile.default_password)
+    return `<a class="card warn-banner" href="#profile">${icon("lock")}<div><b>${t("default_pw_title")}</b><small>${t("default_pw_text")}</small></div></a>`;
+  if (!state.profile.passkeys && passkeySupported())
+    return `<a class="card warn-banner" href="#profile">${icon("face")}<div><b>${t("passkey_banner_title")}</b><small>${t("passkey_banner_text")}</small></div></a>`;
+  return "";
 }
 
 async function dashboard() {
@@ -500,6 +503,7 @@ async function profile() {
       <div class="field"><label>${t("registered")}</label><input value="${fmtDate(p.registered_at)}" disabled /></div>
       <div class="save-bar"><button type="button" id="pf-cancel">${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div>
     </form></div>
+    ${passkeysCardHtml()}
     ${passwordCardHtml()}</div>`;
   $("#pf-cancel").onclick = () => profile();
   $("#pf").onsubmit = async (e) => {
@@ -508,6 +512,7 @@ async function profile() {
     renderMe(); toast(t("saved")); profile();
   };
   bindPasswordForm("/api/profile/password", async () => { state.profile = await api("/api/profile"); });
+  bindPasskeys(async () => { state.profile = await api("/api/profile"); });
 }
 
 // ---------- Sozlamalar ----------

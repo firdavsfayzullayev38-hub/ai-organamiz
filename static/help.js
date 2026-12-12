@@ -25,6 +25,7 @@ const HELP = {
       ],
       faqTitle: "Ko'p beriladigan savollar",
       faq: [
+        ["Telefonim yo'qolsa, Face ID tufayli kira olmay qolamanmi?", "Yo'q. PythonAnywhere konsolida `CRM_ENV=production venv/bin/python manage.py reset-passkeys` buyrug'i Face ID kalitlarini o'chiradi — keyin parol bilan kirib, yangi telefondan Face ID qo'shasiz."],
         ["O'quvchilar qanday to'laydi?", "«To'lovlar»da oylik summa va karta raqamini kiriting. O'quvchi kartaga o'tkazib «Men to'ladim»ni bosadi — sizda «To'lovni tekshirish» paydo bo'ladi, pul kelganini ko'rib «Tasdiqlash»ni bosasiz. Click, Payme va Uzum bilan shartnoma tuzilsa, onlayn to'lov avtomatik belgilanadi."],
         ["O'quvchi parolini unutdi. Nima qilish kerak?", "«O'quvchilar»da uning qatoridagi «Yangi parol»ni bosing. Eski parol darhol ishlamay qoladi."],
         ["O'z parolimni qanday o'zgartiraman?", "«Profil» bo'limining pastida «Parolni o'zgartirish» kartasi bor."],
@@ -55,6 +56,7 @@ const HELP = {
       ],
       faqTitle: "Ko'p beriladigan savollar",
       faq: [
+        ["Face ID bilan qanday kiraman?", "«Profil»da «Face ID qo'shish»ni bosing. Keyin kirish sahifasida «Face ID / barmoq izi bilan kirish» tugmasi orqali parolsiz kirasiz. Boshqa qurilmadan — parol bilan."],
         ["Qanday to'layman?", "«To'lovlar»da oy yonidagi «To'lash»ni bosing. Ustoz kartasiga o'tkazing, xohlasangiz chek rasmini qo'shing va «Men to'ladim»ni bosing. Ustoz tekshirgach «To'ladi» bo'ladi."],
         ["Parolimni unutdim.", "Ustozingizga yozing — u yangi parol beradi."],
         ["Javobni topshirgandan keyin o'zgartirsa bo'ladimi?", "Ha, ustoz baho qo'ygunicha «Qayta topshirish» mumkin. Baho qo'yilgach javob qulflanadi."],
@@ -88,6 +90,7 @@ const HELP = {
       ],
       faqTitle: "Частые вопросы",
       faq: [
+        ["Если потеряю телефон, Face ID меня не заблокирует?", "Нет. В консоли PythonAnywhere команда `CRM_ENV=production venv/bin/python manage.py reset-passkeys` удаляет ключи Face ID — дальше входите по паролю и добавляете Face ID с нового телефона."],
         ["Как ученики платят?", "В «Оплатах» укажите сумму за месяц и номер карты. Ученик переводит на карту и нажимает «Я оплатил» — у вас появится «Проверить оплату»: убедитесь, что деньги пришли, и нажмите «Подтвердить». С договорами Click, Payme и Uzum онлайн-оплата будет отмечаться сама."],
         ["Ученик забыл пароль. Что делать?", "В «Учениках» нажмите «Новый пароль» в его строке. Старый пароль сразу перестанет работать."],
         ["Как сменить свой пароль?", "Внизу раздела «Профиль» есть карточка «Сменить пароль»."],
@@ -118,6 +121,7 @@ const HELP = {
       ],
       faqTitle: "Частые вопросы",
       faq: [
+        ["Как войти по Face ID?", "В «Профиле» нажмите «Добавить Face ID». Потом на странице входа — кнопка «Войти по Face ID / отпечатку», без пароля. С другого устройства — по паролю."],
         ["Как оплатить?", "В «Оплатах» нажмите «Оплатить» у нужного месяца. Переведите на карту учителя, по желанию приложите фото чека и нажмите «Я оплатил». После проверки учителем будет «Оплатил»."],
         ["Я забыл пароль.", "Напишите учителю — он выдаст новый."],
         ["Можно ли изменить ответ после сдачи?", "Да, пока учитель не поставил оценку — кнопка «Сдать заново». После оценки ответ закрывается."],
@@ -151,6 +155,7 @@ const HELP = {
       ],
       faqTitle: "FAQ",
       faq: [
+        ["If I lose my phone, will Face ID lock me out?", "No. In the PythonAnywhere console, `CRM_ENV=production venv/bin/python manage.py reset-passkeys` removes the Face ID keys — then sign in with your password and add Face ID from the new phone."],
         ["How do students pay?", "In Payments, set the monthly fee and your card number. A student transfers to the card and presses “I paid” — you'll see “Payments to check”: make sure the money arrived and press Confirm. With Click, Payme and Uzum contracts, online payments are marked automatically."],
         ["A student forgot their password.", "In Students press “New password” on their row. The old one stops working right away."],
         ["How do I change my own password?", "At the bottom of Profile there's a Change password card."],
@@ -181,6 +186,7 @@ const HELP = {
       ],
       faqTitle: "FAQ",
       faq: [
+        ["How do I sign in with Face ID?", "In Profile press “Add Face ID”. Then use “Sign in with Face ID / fingerprint” on the sign-in page — no password. From another device, use your password."],
         ["How do I pay?", "In Payments, press Pay next to the month. Transfer to your teacher's card, attach a receipt photo if you like, and press “I paid”. Once your teacher checks it, it shows Paid."],
         ["I forgot my password.", "Message your teacher — they'll give you a new one."],
         ["Can I change my answer after submitting?", "Yes, until it's graded — use Resubmit. After grading the answer is locked."],
