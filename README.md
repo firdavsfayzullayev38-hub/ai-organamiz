@@ -37,6 +37,44 @@ CRM_ENV=production venv/bin/python manage.py backup    # копия базы в 
 
 Если ученик забыл пароль — учитель нажимает **Yangi parol** в разделе «O'quvchilar».
 
+## 💳 Оплата
+
+**Сейчас работает (без договоров):** учитель в «To'lovlar» указывает сумму за месяц и номер карты.
+Ученик нажимает «To'lash» → переводит на карту → «Men to'ladim» (можно приложить фото чека) →
+у учителя появляется «To'lovni tekshirish» → «Tasdiqlash» или «Rad etish».
+
+**Онлайн (Click / Payme / Uzum) — включается после договора учителя с платёжкой.**
+Каждая платёжка выдаёт ключи. Их вписывают в WSGI-файл на PythonAnywhere
+(Web → WSGI configuration file), **не в GitHub**:
+
+```python
+os.environ["SITE_URL"] = "https://fedyaai.pythonanywhere.com"
+# Payme (merchant.payme.uz → касса)
+os.environ["PAYME_MERCHANT_ID"] = "..."
+os.environ["PAYME_KEY"] = "..."
+# Click (merchant.click.uz)
+os.environ["CLICK_SERVICE_ID"] = "..."
+os.environ["CLICK_MERCHANT_ID"] = "..."
+os.environ["CLICK_SECRET_KEY"] = "..."
+# Uzum Bank (через менеджера Uzum)
+os.environ["UZUM_SERVICE_ID"] = "..."
+os.environ["UZUM_LOGIN"] = "..."
+os.environ["UZUM_PASSWORD"] = "..."
+```
+
+Адреса, которые нужно отдать платёжке при подключении:
+
+| Платёжка | Адрес для уведомлений |
+|---|---|
+| Payme (Endpoint URL) | `https://fedyaai.pythonanywhere.com/payments/payme` |
+| Click — Prepare URL | `https://fedyaai.pythonanywhere.com/payments/click/prepare` |
+| Click — Complete URL | `https://fedyaai.pythonanywhere.com/payments/click/complete` |
+| Uzum (check/create/confirm/reverse/status) | `https://fedyaai.pythonanywhere.com/payments/uzum/<метод>` |
+
+После вписывания ключей — **Reload** на вкладке Web. Кнопка платёжки у учеников появится сама.
+Для теста Payme можно добавить `os.environ["PAYME_TEST"] = "1"` (песочница test.paycom.uz).
+⚠️ Поля Uzum сверить с документацией, которую даст менеджер Uzum (их протокол закрытый).
+
 ## 💻 Запуск на своём компьютере
 
 В Antigravity / VS Code: откройте **run.py** и нажмите ▶ (Run Python File) справа вверху —
@@ -92,6 +130,7 @@ uvicorn main:app --reload
 main.py        — API: вход, учитель (/api/...), ученик (/api/me/...)
 database.py    — таблицы, миграции, хеширование паролей
 manage.py      — setpass / setuser / backup
+billing.py     — оплата: карта + «Я оплатил», Click / Payme / Uzum
 wsgi.py        — вход для PythonAnywhere (через a2wsgi)
 seed.py        — демо-данные (только локально)
 run.py         — запуск кнопкой ▶ в Antigravity / VS Code (+ открывает Chrome)

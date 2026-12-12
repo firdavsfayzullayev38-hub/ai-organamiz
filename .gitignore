@@ -3,4 +3,5 @@ __pycache__/
 crm.db
 crm.db-*
 backups/
+uploads/
 .DS_Store

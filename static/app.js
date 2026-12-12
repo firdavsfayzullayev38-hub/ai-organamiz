@@ -10,6 +10,7 @@ async function refreshBadge() {
   const set = (id, n) => { const b = $(id); b.textContent = n; b.classList.toggle("hidden", !n); };
   set("#apps-badge", d.new_applications);
   set("#hw-badge", d.unchecked);
+  set("#pay-badge", d.pay_pending);
   return d;
 }
 
@@ -69,6 +70,7 @@ async function dashboard() {
         <div class="label">${icon("wallet")}${t("paid_this_month")}</div>
         <div class="value"><span data-count="${d.paid}">0</span><small> / ${d.students}</small></div>
         <div class="bar"><i data-w="${paidPct}"></i></div>
+        ${d.pay_pending ? `<a class="sub" href="#payments" style="color:var(--amber)">${t("pay_pending_n", { n: d.pay_pending })}</a>` : ""}
       </div>
       <div class="card tile">
         <div class="label">${icon("target")}${t("attendance_rate")}</div>
@@ -184,10 +186,55 @@ async function attendance() {
 // ---------- To'lovlar ----------
 async function payments() {
   const m = iso(today()).slice(0, 7);
-  view().innerHTML = `<div class="card">
-      <div class="toolbar"><label class="muted">${t("month")}:</label><input type="month" id="pay-month" value="${m}" />
-        <span style="flex:1"></span><span id="pay-sum" class="muted"></span></div>
-      <div id="pay-list"></div></div>`;
+  view().innerHTML = `
+    <div class="grid two-col">
+      <div class="grid" style="gap:16px">
+        <div class="card hidden" id="req-card"><h3>${icon("inbox")}${t("pay_requests_title")}</h3><div id="req-list"></div></div>
+        <div class="card">
+          <div class="toolbar"><label class="muted">${t("month")}:</label><input type="month" id="pay-month" value="${m}" />
+            <span style="flex:1"></span><span id="pay-sum" class="muted"></span></div>
+          <div id="pay-list"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>${icon("wallet")}${t("billing_title")}</h3>
+        <form id="bill-form">
+          <div class="field"><label>${t("price_label")}</label><input name="price" type="number" min="0" step="1000" placeholder="300000" required /></div>
+          <div class="field"><label>${t("card_label")}</label><input name="card_number" inputmode="numeric" placeholder="8600 1234 5678 9012" maxlength="23" /></div>
+          <div class="field"><label>${t("card_holder_label")}</label><input name="card_holder" placeholder="ISM FAMILIYA" maxlength="80" /></div>
+          <div class="save-bar"><button class="primary" type="submit">${t("save")}</button></div>
+        </form>
+        <h3 style="margin-top:22px">${icon("card")}${t("online_title")}</h3>
+        <div id="providers" class="prov-list"></div>
+        <p class="muted" style="font-size:13px;margin-bottom:0">${t("online_hint")}</p>
+      </div>
+    </div>`;
+
+  const loadBilling = async () => {
+    const b = await api("/api/billing");
+    const f = $("#bill-form");
+    f.price.value = b.price || ""; f.card_number.value = b.card_number; f.card_holder.value = b.card_holder;
+    $("#providers").innerHTML = [["click", "Click"], ["payme", "Payme"], ["uzum", "Uzum Bank"]].map(([k, n]) =>
+      `<div class="prov"><span class="prov-logo ${k}">${n[0]}</span><b>${n}</b>
+        <span class="pill ${b.providers[k] ? "green" : "amber"}">${b.providers[k] ? t("prov_on") : t("prov_off")}</span></div>`).join("");
+  };
+  const loadRequests = async () => {
+    const list = await api("/api/pay-requests?status=pending");
+    $("#req-card").classList.toggle("hidden", !list.length);
+    $("#req-list").innerHTML = list.map((r) => `
+      <div class="subm" data-req="${r.id}">
+        <div class="sub-head"><b>${esc(r.name)}</b><small class="muted">${fmtDate(r.created_at)}</small></div>
+        <div class="req-row">
+          <span class="pill amber">${monthName(r.month)}</span><b>${money(r.amount)}</b>
+          ${r.receipt ? `<a class="receipt" href="/api/receipts/${r.id}" target="_blank" rel="noopener"><img src="/api/receipts/${r.id}" alt="${t("receipt")}" loading="lazy" /></a>` : `<small class="muted">${t("no_receipt")}</small>`}
+        </div>
+        ${r.note ? `<div class="answer" style="margin-top:8px">${esc(r.note)}</div>` : ""}
+        <div class="actions" style="justify-content:flex-start;margin-top:10px">
+          <button class="sm primary" data-ok="${r.id}">${icon("ok")}${t("confirm_pay")}</button>
+          <button class="sm danger" data-no="${r.id}">${icon("x")}${t("reject")}</button>
+        </div>
+      </div>`).join("");
+  };
   const load = async () => {
     const list = await api(`/api/payments?month=${$("#pay-month").value}`);
     const paid = list.filter((x) => x.paid).length;
@@ -204,7 +251,27 @@ async function payments() {
     await api("/api/payments", { method: "POST", body: { student_id: +e.target.dataset.id, month: $("#pay-month").value, paid: e.target.checked } });
     load();
   };
-  load();
+  $("#req-list").onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.ok) {
+      await api(`/api/pay-requests/${b.dataset.ok}/approve`, { method: "POST" });
+      toast(t("pay_confirmed"));
+    } else if (b.dataset.no) {
+      const reason = prompt(t("reject_reason"), t("reject_default"));
+      if (reason === null) return;
+      await api(`/api/pay-requests/${b.dataset.no}/reject`, { method: "POST", body: { reason } });
+      toast(t("saved"));
+    } else return;
+    loadRequests(); load(); refreshBadge();
+  };
+  $("#bill-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    await api("/api/billing", { method: "PUT", body: { price: +f.price.value || 0, card_number: f.card_number.value, card_holder: f.card_holder.value } });
+    toast(t("saved")); loadBilling();
+  };
+  $("#bill-form").card_number.oninput = (e) => { e.target.value = formatCard(e.target.value); };
+  loadBilling(); loadRequests(); load();
 }
 
 // ---------- O'quvchilar (admin) ----------
@@ -451,4 +518,5 @@ function settings() { settingsPage("/api/settings"); }
   await bootPortal("/api/profile");
   renderMe();
   route();
+  refreshBadge();
 })();

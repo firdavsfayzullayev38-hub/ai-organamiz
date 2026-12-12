@@ -9,6 +9,7 @@ from pathlib import Path
 # CRM_ENV=production  -> haqiqiy ishlatish: demo yo'q, standart parol yo'q
 PRODUCTION = os.environ.get("CRM_ENV", "").lower() == "production"
 DB_PATH = Path(os.environ.get("CRM_DB") or Path(__file__).parent / "crm.db")
+UPLOADS = DB_PATH.parent / "uploads"     # to'lov cheklari rasmlari
 DEFAULT_TEACHER_PASSWORD = "ustoz123"   # faqat kompyuterda sinash uchun
 
 
@@ -97,6 +98,38 @@ CREATE TABLE IF NOT EXISTS submissions (
     UNIQUE (homework_id, student_id)
 );
 
+-- "Men to'ladim" arizalari (kartaga o'tkazma, ustoz tasdiqlaydi)
+CREATE TABLE IF NOT EXISTS pay_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,
+    amount INTEGER NOT NULL,          -- so'm
+    note TEXT DEFAULT '',
+    receipt TEXT,                     -- chek rasmi fayl nomi (uploads/ ichida)
+    status TEXT NOT NULL DEFAULT 'pending',   -- pending / approved / rejected
+    reason TEXT DEFAULT '',
+    created_at TEXT NOT NULL,
+    decided_at TEXT
+);
+
+-- Onlayn to'lovlar (Click / Payme / Uzum)
+CREATE TABLE IF NOT EXISTS online_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,
+    amount INTEGER NOT NULL,          -- so'm
+    provider TEXT NOT NULL,           -- payme / click / uzum
+    status TEXT NOT NULL DEFAULT 'new',   -- new / pending / paid / cancelled
+    ext_id TEXT,                      -- to'lov tizimidagi tranzaksiya ID
+    state INTEGER DEFAULT 0,          -- Payme holati: 1, 2, -1, -2
+    create_time INTEGER DEFAULT 0,    -- ms (Payme)
+    perform_time INTEGER DEFAULT 0,
+    cancel_time INTEGER DEFAULT 0,
+    reason INTEGER,
+    created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_online_ext ON online_orders(provider, ext_id);
+
 -- kirish sessiyalari (ustoz va o'quvchilar)
 CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
@@ -108,7 +141,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 # Eski bazaga yangi ustunlarni qo'shish (ma'lumotlar saqlanib qoladi)
 MIGRATIONS = {
-    "teacher": {"password_hash": "TEXT"},
+    "teacher": {
+        "password_hash": "TEXT",
+        "price": "INTEGER NOT NULL DEFAULT 0",      # oylik to'lov, so'm
+        "card_number": "TEXT NOT NULL DEFAULT ''",
+        "card_holder": "TEXT NOT NULL DEFAULT ''",
+    },
     "students": {
         "login": "TEXT",
         "password_hash": "TEXT",

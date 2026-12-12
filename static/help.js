@@ -25,6 +25,7 @@ const HELP = {
       ],
       faqTitle: "Ko'p beriladigan savollar",
       faq: [
+        ["O'quvchilar qanday to'laydi?", "«To'lovlar»da oylik summa va karta raqamini kiriting. O'quvchi kartaga o'tkazib «Men to'ladim»ni bosadi — sizda «To'lovni tekshirish» paydo bo'ladi, pul kelganini ko'rib «Tasdiqlash»ni bosasiz. Click, Payme va Uzum bilan shartnoma tuzilsa, onlayn to'lov avtomatik belgilanadi."],
         ["O'quvchi parolini unutdi. Nima qilish kerak?", "«O'quvchilar»da uning qatoridagi «Yangi parol»ni bosing. Eski parol darhol ishlamay qoladi."],
         ["O'z parolimni qanday o'zgartiraman?", "«Profil» bo'limining pastida «Parolni o'zgartirish» kartasi bor."],
         ["Arizalar qayerdan keladi?", "«Arizalar» sahifasidagi havolani (…/apply) ijtimoiy tarmoqlarda ulashing. Har kim ariza qoldira oladi, kirish shart emas."],
@@ -54,6 +55,7 @@ const HELP = {
       ],
       faqTitle: "Ko'p beriladigan savollar",
       faq: [
+        ["Qanday to'layman?", "«To'lovlar»da oy yonidagi «To'lash»ni bosing. Ustoz kartasiga o'tkazing, xohlasangiz chek rasmini qo'shing va «Men to'ladim»ni bosing. Ustoz tekshirgach «To'ladi» bo'ladi."],
         ["Parolimni unutdim.", "Ustozingizga yozing — u yangi parol beradi."],
         ["Javobni topshirgandan keyin o'zgartirsa bo'ladimi?", "Ha, ustoz baho qo'ygunicha «Qayta topshirish» mumkin. Baho qo'yilgach javob qulflanadi."],
         ["To'lov qildim, lekin «To'lamadi» deb turibdi.", "Ustoz hali belgilamagan bo'lishi mumkin. Unga xabar bering."],
@@ -86,6 +88,7 @@ const HELP = {
       ],
       faqTitle: "Частые вопросы",
       faq: [
+        ["Как ученики платят?", "В «Оплатах» укажите сумму за месяц и номер карты. Ученик переводит на карту и нажимает «Я оплатил» — у вас появится «Проверить оплату»: убедитесь, что деньги пришли, и нажмите «Подтвердить». С договорами Click, Payme и Uzum онлайн-оплата будет отмечаться сама."],
         ["Ученик забыл пароль. Что делать?", "В «Учениках» нажмите «Новый пароль» в его строке. Старый пароль сразу перестанет работать."],
         ["Как сменить свой пароль?", "Внизу раздела «Профиль» есть карточка «Сменить пароль»."],
         ["Откуда приходят заявки?", "Поделитесь ссылкой со страницы «Заявки» (…/apply) в соцсетях. Оставить заявку может любой, вход не нужен."],
@@ -115,6 +118,7 @@ const HELP = {
       ],
       faqTitle: "Частые вопросы",
       faq: [
+        ["Как оплатить?", "В «Оплатах» нажмите «Оплатить» у нужного месяца. Переведите на карту учителя, по желанию приложите фото чека и нажмите «Я оплатил». После проверки учителем будет «Оплатил»."],
         ["Я забыл пароль.", "Напишите учителю — он выдаст новый."],
         ["Можно ли изменить ответ после сдачи?", "Да, пока учитель не поставил оценку — кнопка «Сдать заново». После оценки ответ закрывается."],
         ["Я оплатил, а стоит «Не оплатил».", "Возможно, учитель ещё не отметил. Сообщите ему."],
@@ -147,6 +151,7 @@ const HELP = {
       ],
       faqTitle: "FAQ",
       faq: [
+        ["How do students pay?", "In Payments, set the monthly fee and your card number. A student transfers to the card and presses “I paid” — you'll see “Payments to check”: make sure the money arrived and press Confirm. With Click, Payme and Uzum contracts, online payments are marked automatically."],
         ["A student forgot their password.", "In Students press “New password” on their row. The old one stops working right away."],
         ["How do I change my own password?", "At the bottom of Profile there's a Change password card."],
         ["Where do applications come from?", "Share the link from the Applications page (…/apply). Anyone can apply without signing in."],
@@ -176,6 +181,7 @@ const HELP = {
       ],
       faqTitle: "FAQ",
       faq: [
+        ["How do I pay?", "In Payments, press Pay next to the month. Transfer to your teacher's card, attach a receipt photo if you like, and press “I paid”. Once your teacher checks it, it shows Paid."],
         ["I forgot my password.", "Message your teacher — they'll give you a new one."],
         ["Can I change my answer after submitting?", "Yes, until it's graded — use Resubmit. After grading the answer is locked."],
         ["I paid, but it says Unpaid.", "Your teacher may not have marked it yet. Let them know."],

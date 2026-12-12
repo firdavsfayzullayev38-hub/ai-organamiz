@@ -429,6 +429,45 @@ button .ico { transition: transform .25s; }
 .faq details p { margin: 0 0 16px; color: var(--muted); line-height: 1.6; animation: enter .3s ease; }
 @media (max-width: 860px) { .help-hero { flex-direction: column; align-items: flex-start; } }
 
+/* ============ To'lovlar (karta + onlayn) ============ */
+.prov-logo { width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 13px; color: #fff; flex-shrink: 0; }
+.prov-logo.click { background: #0091FF; }
+.prov-logo.payme { background: #2BBFBF; }
+.prov-logo.uzum { background: #7B2FF7; }
+.prov-list { display: grid; gap: 8px; }
+.prov { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.prov .pill { margin-left: auto; }
+.req-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.receipt img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); display: block; transition: transform .2s; }
+.receipt:hover img { transform: scale(1.06); }
+.pay-hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px;
+  background: linear-gradient(140deg, rgba(var(--net), .25), rgba(56, 189, 248, .12) 60%, transparent), var(--surface); }
+.pay-amount { font-family: var(--display); font-weight: 700; font-size: 32px; letter-spacing: -.02em; }
+.prov-mini { display: flex; gap: 6px; }
+.pay-months { display: grid; gap: 8px; }
+.pay-month { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 14px;
+  background: var(--surface-2); border: 1px solid var(--border); transition: border-color .2s; }
+.pay-month > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pay-month.paid { border-color: rgba(52, 211, 153, .35); }
+.pay-month.unpaid, .pay-month.rejected { border-color: rgba(251, 113, 133, .35); }
+.pay-month.pending { border-color: rgba(251, 191, 36, .4); }
+.pay-month .reason { width: 100%; }
+.prov-btns { display: grid; gap: 8px; }
+.prov-btn { justify-content: flex-start; padding: 12px 14px; font-weight: 600; font-size: 15px; }
+.prov-btn:hover { border-color: var(--primary); box-shadow: var(--glow); }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 16px 0; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.card-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border-radius: 16px; color: #fff;
+  background: linear-gradient(135deg, #312E81, #6D28D9 55%, #0E7490); box-shadow: 0 12px 30px -14px rgba(109, 40, 217, .8); }
+[data-portal="student"] .card-box { background: linear-gradient(135deg, #0F3D46, #0D9488 55%, #0369A1); box-shadow: 0 12px 30px -14px rgba(13, 148, 136, .8); }
+.card-num { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 19px; letter-spacing: .08em; }
+.card-box small { opacity: .8; }
+.card-box button { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .3); color: #fff; }
+input[type="file"] { padding: 8px; }
+a.btn-link { display: inline-flex; align-self: flex-start; margin-top: 10px; text-decoration: none; padding: 7px 14px; border-radius: 10px; color: #fff; font-weight: 600; font-size: 13px;
+  background: linear-gradient(120deg, #6366F1, #8B5CF6 50%, #06B6D4); }
+[data-portal="student"] a.btn-link { background: linear-gradient(120deg, #0D9488, #14B8A6 45%, #0EA5E9); }
+
 @media (max-width: 1100px) {
   .dash { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero { grid-row: auto; }

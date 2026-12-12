@@ -434,10 +434,11 @@ def dashboard():
         homework = c.execute("SELECT COUNT(*) FROM homework WHERE due_date >= ?",
                              (date.today().isoformat(),)).fetchone()[0]
         unchecked = c.execute("SELECT COUNT(*) FROM submissions WHERE grade IS NULL").fetchone()[0]
+        pay_pending = c.execute("SELECT COUNT(*) FROM pay_requests WHERE status = 'pending'").fetchone()[0]
     rate = round(100 * (att[0] or 0) / att[1]) if att[1] else 0
     return {"students": students, "paid": paid, "unpaid": max(students - paid, 0),
             "new_applications": new_apps, "attendance_rate": rate, "active_homework": homework,
-            "unchecked": unchecked}
+            "unchecked": unchecked, "pay_pending": pay_pending}
 
 
 app.include_router(t_api)
@@ -558,6 +559,12 @@ def submit_homework(hid: int, body: SubmitIn, sid: int = Depends(require_student
 
 
 app.include_router(s_api)
+
+
+# ================== To'lovlar (karta + Click / Payme / Uzum) ==================
+from billing import router as billing_router  # noqa: E402  (auth funksiyalari yuqorida aniqlangan)
+
+app.include_router(billing_router)
 
 
 # ================== Sahifalar ==================

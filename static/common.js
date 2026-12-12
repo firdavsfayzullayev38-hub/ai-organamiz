@@ -17,6 +17,9 @@ const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const parseISO = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const fmtDate = (s) => { const d = parseISO(s.slice(0, 10)); return `${d.getDate()} ${t("months")[d.getMonth()]} ${d.getFullYear()}`; };
 const isLesson = (d) => LESSON_DAYS.includes(d.getDay());
+const money = (n) => Number(n || 0).toLocaleString("ru-RU").replace(/\u00a0/g, " ") + " " + t("sum");
+const monthName = (m) => { const [y, mm] = m.split("-").map(Number); return `${t("months")[mm - 1]} ${y}`; };
+const formatCard = (v) => v.replace(/\D/g, "").slice(0, 19).replace(/(\d{4})(?=\d)/g, "$1 ");
 const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 
 async function api(path, opts = {}) {

@@ -58,6 +58,7 @@ async function dashboard() {
         <div class="label">${icon("wallet")}${t("payment_month")}</div>
         <div class="big-status" style="color:var(--${d.paid ? "green" : "red"})"><span class="dot"></span>${d.paid ? t("paid") : t("unpaid")}</div>
         <div class="sub">${d.paid ? t("months")[today().getMonth()] : t("pay_remind")}</div>
+        ${d.paid ? "" : `<a class="primary sm btn-link" href="#payments">${t("pay_btn")}</a>`}
       </div>
 
       <a class="card tile" href="#homework" style="text-decoration:none;color:inherit">
@@ -149,22 +150,83 @@ async function attendance() {
 
 // ---------- To'lovlar ----------
 async function payments() {
-  const list = await api("/api/me/payments");
-  const map = Object.fromEntries(list.map((p) => [p.month, p.paid]));
-  // ro'yxatdan o'tgan oydan hozirgacha (eng ko'pi 12 oy)
-  const months = [], cur = today(); cur.setDate(1);
-  const start = me().created_at.slice(0, 7);
-  for (let i = 0; i < 12; i++) {
-    const m = `${cur.getFullYear()}-${pad(cur.getMonth() + 1)}`;
-    if (m < start && months.length) break;
-    months.push(m); cur.setMonth(cur.getMonth() - 1);
-  }
-  view().innerHTML = `<div class="card"><h3>${icon("wallet")}${t("payments_history")}</h3>
-    <div class="history">${months.map((m) => {
-      const [y, mm] = m.split("-").map(Number), ok = !!map[m];
-      return `<div class="${ok ? "y" : "n"}"><b>${t("months")[mm - 1]}</b><small class="muted">${y}</small><br>
-        <span class="pill ${ok ? "green" : "red"}" style="margin-top:8px">${ok ? t("paid") : t("unpaid")}</span></div>`;
-    }).join("")}</div></div>`;
+  const b = await api("/api/me/billing");
+  const pillOf = { paid: ["green", "paid"], pending: ["amber", "pay_checking"], rejected: ["red", "pay_rejected"], unpaid: ["red", "unpaid"] };
+  view().innerHTML = `
+    ${b.price ? `<div class="card pay-hero"><div><div class="muted">${t("monthly_fee")}</div><div class="pay-amount">${money(b.price)}</div></div>
+      <div class="prov-mini">${Object.entries(b.providers).filter(([, on]) => on).map(([k]) => `<span class="prov-logo ${k}">${k[0].toUpperCase()}</span>`).join("")}</div></div>`
+      : `<div class="card empty">${t("price_not_set")}</div>`}
+    <div class="card" style="margin-top:16px"><h3>${icon("wallet")}${t("payments_history")}</h3>
+      <div class="pay-months">${b.months.map((m) => {
+        const [cls, key] = pillOf[m.status];
+        const canPay = b.price && (m.status === "unpaid" || m.status === "rejected");
+        return `<div class="pay-month ${m.status}">
+          <div><b>${monthName(m.month)}</b><span class="pill ${cls}">${t(key)}</span>
+            ${m.reason ? `<small class="muted reason">${esc(m.reason)}</small>` : ""}</div>
+          ${canPay ? `<button class="primary sm" data-pay="${m.month}">${icon("wallet")}${t("pay_btn")}</button>` : ""}
+        </div>`;
+      }).join("")}</div></div>`;
+  view().onclick = (e) => {
+    const btn = e.target.closest("[data-pay]");
+    if (btn) payModal(b, btn.dataset.pay);
+  };
+}
+
+function payModal(b, month) {
+  const online = Object.entries(b.providers).filter(([, on]) => on).map(([k]) => k);
+  const names = { click: "Click", payme: "Payme", uzum: "Uzum Bank" };
+  const m = showModal(`
+    <h3>${icon("wallet")}${t("pay_for", { m: monthName(month) })}</h3>
+    <div class="pay-amount" style="margin:4px 0 14px">${money(b.price)}</div>
+    ${online.length ? `<div class="muted" style="font-size:13px;margin-bottom:8px">${t("pay_online")}</div>
+      <div class="prov-btns">${online.map((k) => `<button class="prov-btn ${k}" data-online="${k}"><span class="prov-logo ${k}">${names[k][0]}</span>${names[k]}</button>`).join("")}</div>
+      <div class="or"><span>${t("or_word")}</span></div>` : ""}
+    ${b.card_number ? `
+      <div class="muted" style="font-size:13px;margin-bottom:8px">${t("pay_card_hint")}</div>
+      <div class="card-box"><div><div class="card-num">${esc(formatCard(b.card_number))}</div><small>${esc(b.card_holder)}</small></div>
+        <button class="sm" id="copy-card">${icon("copy")}${t("copy")}</button></div>
+      <form id="paid-form" style="margin-top:14px">
+        <div class="field"><label>${t("receipt_label")}</label><input type="file" name="receipt" accept="image/*" /></div>
+        <div class="field"><label>${t("note")}</label><input name="note" maxlength="300" placeholder="${t("pay_note_ph")}" /></div>
+        <button class="primary" type="submit" style="width:100%">${icon("ok")}${t("i_paid")}</button>
+      </form>` : (online.length ? "" : `<div class="empty">${t("card_not_set")}</div>`)}`);
+  const copy = $("#copy-card", m);
+  if (copy) copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.card_number.replace(/\s/g, "")); toast(t("copied")); } catch { toast(t("error"), "bad"); }
+  };
+  m.querySelectorAll("[data-online]").forEach((btn) => btn.onclick = async () => {
+    btn.disabled = true;
+    try { const r = await api(`/api/me/pay/${btn.dataset.online}`, { method: "POST", body: { month } }); location.href = r.url; }
+    finally { btn.disabled = false; }
+  });
+  const form = $("#paid-form", m);
+  if (form) form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector("button[type=submit]"); btn.disabled = true;
+    try {
+      const file = form.receipt.files[0];
+      const receipt = file ? await shrinkImage(file) : null;
+      await api("/api/me/pay-requests", { method: "POST", body: { month, note: form.note.value, receipt } });
+      m.close(); toast(t("pay_sent")); payments(); refreshBadge();
+    } finally { btn.disabled = false; }
+  };
+}
+
+// Chek rasmini kichraytiramiz (telefon rasmlari katta bo'ladi)
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image")); toast(t("err_bad_image"), "bad"); };
+    img.src = url;
+  });
 }
 
 // ---------- Kalendar ----------
@@ -198,4 +260,5 @@ function settings() { settingsPage("/api/me/settings"); }
   await bootPortal("/api/me");
   renderMe();
   route();
+  refreshBadge();
 })();
