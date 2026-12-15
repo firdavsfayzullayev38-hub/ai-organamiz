@@ -323,12 +323,64 @@ def get_attendance(day: date):
 def save_attendance(a: AttendanceIn):
     if a.date.weekday() not in LESSON_WEEKDAYS:
         raise HTTPException(400, "No lesson on this day")
+    if a.date > date.today() + timedelta(days=1):   # server UTC, Toshkent +5
+        raise HTTPException(400, "Future date")
     with get_conn() as c:
         for r in a.records:
             c.execute(
                 """INSERT INTO attendance (student_id, date, present) VALUES (?, ?, ?)
                    ON CONFLICT(student_id, date) DO UPDATE SET present = excluded.present""",
                 (r.student_id, a.date.isoformat(), int(r.present)))
+    return {"ok": True}
+
+
+class AttendanceCellIn(BaseModel):
+    student_id: int
+    date: date
+    present: bool | None = None   # None = belgini o'chirish
+
+
+def lesson_dates_in(month: str) -> list[date]:
+    try:
+        y, m = map(int, month.split("-"))
+        d = date(y, m, 1)
+    except ValueError:
+        raise HTTPException(400, "Bad month")
+    out = []
+    while d.month == m:
+        if d.weekday() in LESSON_WEEKDAYS:
+            out.append(d)
+        d += timedelta(days=1)
+    return out
+
+
+@t_api.get("/attendance/month")
+def attendance_month(month: str):
+    dates = lesson_dates_in(month)
+    with get_conn() as c:
+        recs = rows(c.execute(
+            "SELECT student_id, date, present FROM attendance WHERE date LIKE ? ORDER BY date",
+            (month + "-%",)))
+    return {"month": month, "dates": [d.isoformat() for d in dates], "records": recs}
+
+
+@t_api.put("/attendance/cell")
+def attendance_cell(a: AttendanceCellIn):
+    if a.date.weekday() not in LESSON_WEEKDAYS:
+        raise HTTPException(400, "No lesson on this day")
+    if a.date > date.today() + timedelta(days=1):   # server UTC, Toshkent +5
+        raise HTTPException(400, "Future date")
+    with get_conn() as c:
+        if not c.execute("SELECT 1 FROM students WHERE id = ?", (a.student_id,)).fetchone():
+            raise HTTPException(404, "Student not found")
+        if a.present is None:
+            c.execute("DELETE FROM attendance WHERE student_id = ? AND date = ?",
+                      (a.student_id, a.date.isoformat()))
+        else:
+            c.execute(
+                """INSERT INTO attendance (student_id, date, present) VALUES (?, ?, ?)
+                   ON CONFLICT(student_id, date) DO UPDATE SET present = excluded.present""",
+                (a.student_id, a.date.isoformat(), int(a.present)))
     return {"ok": True}
 
 

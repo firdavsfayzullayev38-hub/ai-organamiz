@@ -139,50 +139,153 @@ function drawChart(stats) {
   if (!stats.length) cv.parentElement.innerHTML = `<div class="empty">${t("no_attendance")}</div>`;
 }
 
-// ---------- Davomat ----------
+// ---------- Davomat (oylik jadval) ----------
+const ATT_SVG = {
+  yes: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  no: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>`,
+};
+function academicYearOf(d) { return d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1; } // sentyabr–avgust
+
 async function attendance() {
-  const dates = recentLessonDates();
+  const now = today();
+  const st = { year: academicYearOf(now), month: iso(now).slice(0, 7), students: [], dates: [], marks: {} };
   view().innerHTML = `
-    <div class="card">
-      <div class="toolbar">
-        <label class="muted">${t("lesson_date")}:</label>
-        <select id="att-date">${dates.map((d) => `<option value="${d}">${fmtDate(d)}</option>`).join("")}</select>
-        <button id="all-present">${t("all_present")}</button>
-        <span style="flex:1"></span>
-        <button class="primary" id="att-save">${t("save")}</button>
+    <div class="card att-card">
+      <div class="att-top">
+        <div class="att-year">
+          <button class="sm icon-btn" id="att-prev" aria-label="${t("att_prev_year")}">‹</button>
+          <b id="att-year-label"></b>
+          <button class="sm icon-btn" id="att-next" aria-label="${t("att_next_year")}">›</button>
+        </div>
+        <div class="att-months" id="att-months"></div>
       </div>
-      <div id="att-list"></div>
+      <div class="att-legend">
+        <span><i class="att-dot yes">${ATT_SVG.yes}</i>${t("present")}</span>
+        <span><i class="att-dot no">${ATT_SVG.no}</i>${t("absent")}</span>
+        <span><i class="att-dot"></i>${t("att_unmarked")}</span>
+        <span class="muted att-hint">${t("att_hint")}</span>
+      </div>
+      <div class="att-scroll" id="att-grid"></div>
     </div>`;
+
+  const monthKey = (y, m) => `${y}-${pad(m + 1)}`;
+  const yearMonths = () => Array.from({ length: 12 }, (_, i) => { const m = (8 + i) % 12; return monthKey(m >= 8 ? st.year : st.year + 1, m); });
+  const drawMonths = () => {
+    $("#att-year-label").textContent = `${st.year}–${st.year + 1}`;
+    const cur = iso(now).slice(0, 7);
+    $("#att-months").innerHTML = yearMonths().map((k) => {
+      const [y, m] = k.split("-").map(Number);
+      const name = t("months_short")[m - 1];
+      return `<button class="att-m${k === st.month ? " on" : ""}${k === cur ? " now" : ""}" data-m="${k}" ${k > cur ? "disabled" : ""}>${name}<small>${String(y).slice(2)}</small></button>`;
+    }).join("");
+    $("#att-next").disabled = st.year >= academicYearOf(now);
+  };
+
+  const key = (sid, d) => `${sid}|${d}`;
+  const cellHtml = (sid, d) => {
+    const v = st.marks[key(sid, d)];
+    const future = d > iso(now);
+    const cls = v === true ? "yes" : v === false ? "no" : "";
+    const label = v === true ? t("present") : v === false ? t("absent") : t("att_unmarked");
+    return `<td class="att-td${d === iso(now) ? " today" : ""}"><button class="att-cell ${cls}" data-s="${sid}" data-d="${d}" ${future ? "disabled" : ""} title="${label}" aria-label="${label}">${v === true ? ATT_SVG.yes : v === false ? ATT_SVG.no : ""}</button></td>`;
+  };
+  const rowStats = (sid) => {
+    let yes = 0, marked = 0;
+    for (const d of st.dates) { const v = st.marks[key(sid, d)]; if (v !== undefined) { marked++; if (v) yes++; } }
+    return { yes, marked, pct: marked ? Math.round((yes / marked) * 100) : null };
+  };
+  const statsHtml = (sid) => {
+    const r = rowStats(sid);
+    const tone = r.pct === null ? "" : r.pct >= 85 ? "good" : r.pct >= 60 ? "mid" : "bad";
+    return `<td class="att-sum"><b>${r.yes}</b><span class="muted">/${r.marked}</span></td>
+      <td class="att-pct ${tone}">${r.pct === null ? "—" : r.pct + "%"}<i style="--p:${r.pct ?? 0}%"></i></td>`;
+  };
+  const colStat = (d) => {
+    let yes = 0, marked = 0;
+    for (const s of st.students) { const v = st.marks[key(s.id, d)]; if (v !== undefined) { marked++; if (v) yes++; } }
+    return marked ? `${yes}/${marked}` : "—";
+  };
+
+  const drawGrid = () => {
+    const g = $("#att-grid");
+    if (!st.students.length) { g.innerHTML = `<div class="empty">${t("no_students")}</div>`; return; }
+    if (!st.dates.length) { g.innerHTML = `<div class="empty">${t("no_attendance")}</div>`; return; }
+    const wd = t("weekdays");
+    g.innerHTML = `<table class="att-table"><thead><tr>
+        <th class="att-name">${t("student")}</th>
+        ${st.dates.map((d) => {
+          const dd = parseISO(d); const past = d <= iso(now);
+          return `<th class="att-th${d === iso(now) ? " today" : ""}"><span class="att-date">${pad(dd.getDate())}.${pad(dd.getMonth() + 1)}</span><span class="att-wd">${wd[(dd.getDay() + 6) % 7]}</span>
+            ${past ? `<button class="att-all" data-all="${d}" title="${t("all_present")}" aria-label="${t("all_present")} — ${fmtDate(d)}">${ATT_SVG.yes}</button>` : ""}</th>`;
+        }).join("")}
+        <th class="att-sum">${t("present")}</th><th class="att-pct">%</th>
+      </tr></thead><tbody>
+      ${st.students.map((s, i) => `<tr data-row="${s.id}"><td class="att-name"><span class="att-n">${i + 1}</span>${esc(s.name)}</td>
+        ${st.dates.map((d) => cellHtml(s.id, d)).join("")}${statsHtml(s.id)}</tr>`).join("")}
+      </tbody><tfoot><tr><td class="att-name muted">${t("att_came")}</td>
+        ${st.dates.map((d) => `<td class="att-foot" data-foot="${d}">${colStat(d)}</td>`).join("")}<td></td><td></td></tr></tfoot></table>`;
+    // bugungi kun ko'rinsin: undan oldingi 2 ta dars ham chap tomonda qolsin
+    const ths = [...g.querySelectorAll(".att-th")];
+    let idx = ths.findIndex((th) => th.classList.contains("today"));
+    if (idx < 0) idx = st.dates.filter((d) => d <= iso(now)).length - 1;
+    if (idx > 0 && ths[idx]) {
+      const nameW = $("thead .att-name", g).offsetWidth;
+      g.scrollLeft = Math.max(0, ths[Math.max(0, idx - 2)].offsetLeft - nameW);
+    }
+  };
+  const refreshRow = (sid, d) => {
+    const tr = $(`tr[data-row="${sid}"]`);
+    const btn = $(`.att-cell[data-s="${sid}"][data-d="${d}"]`, tr);
+    btn.parentElement.outerHTML = cellHtml(sid, d);
+    tr.querySelectorAll(".att-sum, .att-pct").forEach((el) => el.remove());
+    tr.insertAdjacentHTML("beforeend", statsHtml(sid));
+    $(`[data-foot="${d}"]`).textContent = colStat(d);
+    const nb = $(`.att-cell[data-s="${sid}"][data-d="${d}"]`, tr); nb.classList.add("pop");
+  };
+
   const load = async () => {
-    const day = $("#att-date").value;
-    const [students, recs] = await Promise.all([api("/api/students"), api(`/api/attendance?day=${day}`)]);
-    const marks = Object.fromEntries(recs.map((r) => [r.student_id, !!r.present]));
-    if (!students.length) { $("#att-list").innerHTML = `<div class="empty">${t("no_students")}</div>`; return; }
-    $("#att-list").innerHTML = `<table><thead><tr><th>#</th><th>${t("student")}</th><th style="text-align:right">${t("status")}</th></tr></thead><tbody>
-      ${students.map((s, i) => `<tr data-id="${s.id}" data-v="${marks[s.id] ?? ""}"><td>${i + 1}</td><td>${esc(s.name)}</td>
-        <td style="text-align:right"><div class="seg"><button class="yes">${t("present")}</button><button class="no">${t("absent")}</button></div></td></tr>`).join("")}
-      </tbody></table>`;
-    paint();
+    drawMonths();
+    $("#att-grid").innerHTML = `<div class="empty">…</div>`;
+    const [students, data] = await Promise.all([api("/api/students"), api(`/api/attendance/month?month=${st.month}`)]);
+    st.students = students; st.dates = data.dates;
+    st.marks = Object.fromEntries(data.records.map((r) => [key(r.student_id, r.date), !!r.present]));
+    drawGrid();
   };
-  const paint = () => document.querySelectorAll("#att-list tr[data-id]").forEach((tr) => {
-    $(".yes", tr).className = "yes" + (tr.dataset.v === "true" ? " on-yes" : "");
-    $(".no", tr).className = "no" + (tr.dataset.v === "false" ? " on-no" : "");
-  });
-  $("#att-list").onclick = (e) => {
-    const tr = e.target.closest("tr[data-id]");
-    if (!tr || e.target.tagName !== "BUTTON") return;
-    tr.dataset.v = e.target.classList.contains("yes") ? "true" : "false";
-    paint();
+
+  $("#att-grid").onclick = async (e) => {
+    const all = e.target.closest(".att-all");
+    if (all) {
+      const d = all.dataset.all;
+      const todo = st.students.filter((s) => st.marks[key(s.id, d)] === undefined);
+      if (!todo.length) { toast(t("att_all_marked")); return; }
+      await api("/api/attendance", { method: "POST", body: { date: d, records: todo.map((s) => ({ student_id: s.id, present: true })) } });
+      todo.forEach((s) => { st.marks[key(s.id, d)] = true; refreshRow(s.id, d); });
+      toast(t("saved"));
+      return;
+    }
+    const b = e.target.closest(".att-cell");
+    if (!b || b.disabled) return;
+    const sid = +b.dataset.s, d = b.dataset.d, k = key(sid, d);
+    const old = st.marks[k];
+    const next = old === undefined ? true : old === true ? false : undefined;   // bo'sh → keldi → kelmadi → bo'sh
+    if (next === undefined) delete st.marks[k]; else st.marks[k] = next;
+    refreshRow(sid, d);
+    try {
+      await api("/api/attendance/cell", { method: "PUT", body: { student_id: sid, date: d, present: next ?? null } });
+    } catch (err) {
+      if (old === undefined) delete st.marks[k]; else st.marks[k] = old;
+      refreshRow(sid, d);
+    }
   };
-  $("#all-present").onclick = () => { document.querySelectorAll("#att-list tr[data-id]").forEach((tr) => (tr.dataset.v = "true")); paint(); };
-  $("#att-date").onchange = load;
-  $("#att-save").onclick = async () => {
-    const records = [...document.querySelectorAll("#att-list tr[data-id]")]
-      .filter((tr) => tr.dataset.v !== "")
-      .map((tr) => ({ student_id: +tr.dataset.id, present: tr.dataset.v === "true" }));
-    await api("/api/attendance", { method: "POST", body: { date: $("#att-date").value, records } });
-    toast(t("saved"));
+  $("#att-months").onclick = (e) => { const b = e.target.closest(".att-m"); if (!b || b.disabled) return; st.month = b.dataset.m; load(); };
+  const jumpYear = (dy) => {
+    st.year += dy;
+    const ms = yearMonths(), cur = iso(now).slice(0, 7);
+    st.month = ms.includes(cur) ? cur : ms.filter((m) => m <= cur).pop() || ms[0];
+    load();
   };
+  $("#att-prev").onclick = () => jumpYear(-1);
+  $("#att-next").onclick = () => jumpYear(1);
   load();
 }
 
