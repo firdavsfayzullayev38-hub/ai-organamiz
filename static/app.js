@@ -169,6 +169,7 @@ async function attendance() {
           <button class="sm icon-btn" id="att-next" aria-label="${t("att_next_year")}">›</button>
         </div>
         <div class="att-months" id="att-months"></div>
+        <button class="sm att-export" id="att-export">${icon("download")}Excel</button>
       </div>
       <div class="att-legend">
         <span><i class="att-dot yes">${ATT_SVG.yes}</i>${t("present")}</span>
@@ -294,6 +295,20 @@ async function attendance() {
     const ms = yearMonths(), cur = iso(now).slice(0, 7);
     st.month = ms.includes(cur) ? cur : ms.filter((m) => m <= cur).pop() || ms[0];
     load();
+  };
+  $("#att-export").onclick = () => {
+    if (!st.students.length || !st.dates.length) return;
+    const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    const head = [t("student"), ...st.dates.map((d) => d.slice(8, 10) + "." + d.slice(5, 7)), t("present"), "%"];
+    const lines = st.students.map((s) => {
+      const r = rowStats(s.id);
+      return [s.name, ...st.dates.map((d) => { const v = st.marks[key(s.id, d)]; return v === true ? "+" : v === false ? "-" : ""; }), `${r.yes}/${r.marked}`, r.pct ?? ""];
+    });
+    const csv = "\ufeff" + [head, ...lines].map((row) => row.map(q).join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `davomat-${st.month}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $("#att-prev").onclick = () => jumpYear(-1);
   $("#att-next").onclick = () => jumpYear(1);

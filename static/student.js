@@ -124,14 +124,27 @@ async function homework() {
 }
 
 // ---------- Davomat ----------
+// Davomat oylar bo'yicha: har oy — kunlar kataklari va foiz
+function monthBlocks(list) {
+  const by = {};
+  for (const r of list) (by[r.date.slice(0, 7)] ||= []).push(r);
+  return `<div class="mon-list">${Object.keys(by).sort().reverse().map((m) => {
+    const rs = by[m].sort((a, b) => a.date.localeCompare(b.date));
+    const yes = rs.filter((r) => r.present).length, pct = Math.round((yes / rs.length) * 100);
+    const [y, mm] = m.split("-").map(Number);
+    return `<div class="mon"><div class="mon-head"><b>${t("months")[mm - 1]} ${y}</b>
+        <span class="mon-pct ${pct >= 85 ? "good" : pct >= 60 ? "mid" : "bad"}">${yes}/${rs.length} · ${pct}%</span></div>
+      <div class="mon-days">${rs.map((r) => `<span class="mon-day ${r.present ? "yes" : "no"}" title="${fmtDate(r.date)} — ${r.present ? t("present") : t("absent")}">
+        ${+r.date.slice(8)}<i>${r.present ? "✓" : "✕"}</i></span>`).join("")}</div></div>`;
+  }).join("")}</div>`;
+}
+
 async function attendance() {
   const [list, d] = await Promise.all([api("/api/me/attendance"), api("/api/me/dashboard")]);
   view().innerHTML = `
     <div class="grid two-col">
       <div class="card"><h3>${icon("pulse")}${t("attendance_history")}</h3>
-        ${list.length ? `<div class="history">${list.map((r) => `<div class="${r.present ? "y" : "n"}"><b>${shortDate(r.date)}</b>
-          <span class="pill ${r.present ? "green" : "red"}">${r.present ? t("present") : t("absent")}</span></div>`).join("")}</div>`
-          : `<div class="empty">${t("no_attendance")}</div>`}
+        ${list.length ? monthBlocks(list) : `<div class="empty">${t("no_attendance")}</div>`}
       </div>
       <div class="card">
         <h3>${icon("target")}${t("my_attendance")}</h3>

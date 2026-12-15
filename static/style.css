@@ -575,3 +575,21 @@ a.btn-link { display: inline-flex; align-self: flex-start; margin-top: 10px; tex
   .att-th { min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .att-cell.pop { animation: none; } }
+
+.att-export { margin-left: auto; }
+.att-export .ico { width: 15px; height: 15px; }
+/* O'quvchi: davomat oylar bo'yicha */
+.mon-list { display: flex; flex-direction: column; gap: 12px; }
+.mon { padding: 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); }
+.mon-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.mon-head b { font-family: var(--display); font-weight: 500; font-size: 15px; }
+.mon-pct { font-weight: 700; font-size: 13px; }
+.mon-pct.good { color: var(--green); } .mon-pct.mid { color: var(--amber); } .mon-pct.bad { color: var(--red); }
+.mon-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.mon-day { width: 42px; height: 46px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; color: #fff; }
+.mon-day i { font-style: normal; font-size: 11px; opacity: .9; }
+.mon-day.yes { background: var(--green); } .mon-day.no { background: var(--red); }
+[data-theme="dark"] .mon-day { color: #071a14; }
+[data-theme="dark"] .mon-day.no { color: #2a0710; }
+[data-theme="dark"] .att-cell svg, [data-theme="dark"] .att-dot svg { stroke: #0a1a2a; }
+[data-theme="dark"] .att-all svg { stroke: var(--green); }
