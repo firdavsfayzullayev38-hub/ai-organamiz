@@ -11,12 +11,23 @@ async function refreshBadge() {
   set("#apps-badge", d.new_applications);
   set("#hw-badge", d.unchecked);
   set("#pay-badge", d.pay_pending);
+  set("#more-badge", d.new_applications);   // telefonda "Yana" tugmasida
   return d;
 }
 
 // ---------- router ----------
 const PAGES = { dashboard, attendance, payments, students, applications, homework, calendar, profile, settings, help: helpPage };
 const route = createRouter(PAGES, "dashboard");
+
+// Telefon: pastki panel + "Yana" menyusi
+(() => {
+  const side = document.querySelector(".sidebar"), more = $("#nav-more");
+  const close = () => { side.classList.remove("open"); more.setAttribute("aria-expanded", "false"); };
+  more.onclick = (e) => { e.stopPropagation(); const o = side.classList.toggle("open"); more.setAttribute("aria-expanded", String(o)); };
+  document.addEventListener("click", (e) => { if (!side.contains(e.target)) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  addEventListener("hashchange", close);
+})();
 
 // ================== PAGES ==================
 
