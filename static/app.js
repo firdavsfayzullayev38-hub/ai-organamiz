@@ -16,18 +16,10 @@ async function refreshBadge() {
 }
 
 // ---------- router ----------
-const PAGES = { dashboard, attendance, payments, students, applications, homework, calendar, profile, settings, help: helpPage };
+const PAGES = { dashboard, attendance, payments, students, applications, homework, announcements, materials, quizzes, calendar, profile, settings, help: helpPage };
 const route = createRouter(PAGES, "dashboard");
 
-// Telefon: pastki panel + "Yana" menyusi
-(() => {
-  const side = document.querySelector(".sidebar"), more = $("#nav-more");
-  const close = () => { side.classList.remove("open"); more.setAttribute("aria-expanded", "false"); };
-  more.onclick = (e) => { e.stopPropagation(); const o = side.classList.toggle("open"); more.setAttribute("aria-expanded", String(o)); };
-  document.addEventListener("click", (e) => { if (!side.contains(e.target)) close(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-  addEventListener("hashchange", close);
-})();
+
 
 // ================== PAGES ==================
 
@@ -611,6 +603,183 @@ async function homework() {
     if (!e.target.classList.contains("comment")) return;
     const sub = e.target.closest(".subm");
     setTimeout(async () => { await saveGrade(sub); toast(t("saved")); }, 150);
+  };
+  load();
+}
+
+// ---------- E'lonlar ----------
+async function announcements() {
+  view().innerHTML = `
+    <div class="grid two-col">
+      <div class="card"><div id="ann-list"></div></div>
+      <div class="card"><h3>${icon("plus")}${t("ann_add")}</h3>
+        <form id="ann-form">
+          <div class="field"><label>${t("ann_title")}</label><input name="title" required maxlength="120" /></div>
+          <div class="field"><label>${t("ann_body")}</label><textarea name="body" maxlength="2000" rows="5"></textarea></div>
+          <label class="check-row"><input type="checkbox" name="pinned" /> ${t("ann_pin")}</label>
+          <button class="primary" type="submit">${icon("megaphone")}${t("ann_publish")}</button>
+        </form>
+      </div>
+    </div>`;
+  const load = async () => {
+    const list = await api("/api/announcements");
+    $("#ann-list").innerHTML = list.length ? list.map((a) => `
+      <article class="ann${a.pinned ? " pinned" : ""}">
+        <div class="ann-head"><b>${esc(a.title)}</b>${a.pinned ? `<span class="pill amber">${t("ann_pinned")}</span>` : ""}
+          <small class="muted">${fmtDate(a.created_at)}</small></div>
+        ${a.body ? `<p>${esc(a.body)}</p>` : ""}
+        <div class="actions" style="justify-content:flex-start">
+          <button class="sm" data-pin="${a.id}" data-v="${a.pinned ? 0 : 1}">${icon("pin")}${a.pinned ? t("ann_unpin") : t("ann_pin")}</button>
+          <button class="sm danger" data-del="${a.id}" aria-label="${t("delete")}">${icon("trash")}</button>
+        </div>
+      </article>`).join("") : `<div class="empty">${t("no_announcements")}</div>`;
+  };
+  $("#ann-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    await api("/api/announcements", { method: "POST", body: { title: f.title.value, body: f.body.value, pinned: f.pinned.checked } });
+    f.reset(); toast(t("saved")); load();
+  };
+  $("#ann-list").onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.pin) await api(`/api/announcements/${b.dataset.pin}/pin`, { method: "PUT", body: { pinned: b.dataset.v === "1" } });
+    if (b.dataset.del) { if (!confirm(t("confirm_delete"))) return; await api(`/api/announcements/${b.dataset.del}`, { method: "DELETE" }); }
+    load();
+  };
+  load();
+}
+
+// ---------- Materiallar ----------
+function readAsDataURL(file) {
+  return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(file); });
+}
+async function materials() {
+  view().innerHTML = `
+    <div class="grid two-col">
+      <div class="card"><div id="mat-list"></div></div>
+      <div class="card"><h3>${icon("plus")}${t("mat_add")}</h3>
+        <form id="mat-form">
+          <div class="field"><label>${t("mat_title")}</label><input name="title" required maxlength="150" /></div>
+          <div class="field"><label>${t("mat_link")}</label><input name="url" type="url" placeholder="https://" maxlength="500" /></div>
+          <div class="field"><label>${t("mat_file")}</label><input name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.jpg,.jpeg,.png,.webp,.zip,.mp3" /></div>
+          <div class="field"><label>${t("mat_note")}</label><textarea name="note" maxlength="1000" rows="3"></textarea></div>
+          <div class="field"><label>${t("mat_lesson")}</label><input name="lesson_date" type="date" /></div>
+          <p class="muted" style="font-size:13px;margin-top:0">${t("mat_hint")}</p>
+          <button class="primary" type="submit">${t("add")}</button>
+        </form>
+      </div>
+    </div>`;
+  const load = async () => {
+    const list = await api("/api/materials");
+    $("#mat-list").innerHTML = list.length ? list.map((m) => materialHtml(m, true)).join("") : `<div class="empty">${t("no_materials")}</div>`;
+  };
+  $("#mat-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, file = f.file.files[0], btn = $("button[type=submit]", f);
+    if (!f.url.value.trim() && !file) { toast(t("mat_need"), "bad"); return; }
+    if (file && file.size > 8 * 1024 * 1024) { toast(t("err_file_too_large"), "bad"); return; }
+    btn.disabled = true; btn.textContent = t("mat_uploading");
+    try {
+      const body = { title: f.title.value, url: f.url.value.trim(), note: f.note.value, lesson_date: f.lesson_date.value || null };
+      if (file) body.file = { name: file.name, data: await readAsDataURL(file) };
+      await api("/api/materials", { method: "POST", body });
+      f.reset(); toast(t("saved")); load();
+    } finally { btn.disabled = false; btn.textContent = t("add"); }
+  };
+  $("#mat-list").onclick = async (e) => {
+    const b = e.target.closest("button[data-del]"); if (!b || !confirm(t("confirm_delete"))) return;
+    await api(`/api/materials/${b.dataset.del}`, { method: "DELETE" }); load();
+  };
+  load();
+}
+
+// ---------- Testlar ----------
+async function quizzes() {
+  view().innerHTML = `
+    <div class="grid two-col">
+      <div class="card"><div id="qz-list"></div></div>
+      <div class="card"><h3>${icon("plus")}${t("quiz_new")}</h3>
+        <form id="qz-form">
+          <div class="field"><label>${t("quiz_title")}</label><input name="title" required maxlength="120" /></div>
+          <div class="field"><label>${t("quiz_desc")}</label><textarea name="description" maxlength="1000" rows="2"></textarea></div>
+          <div class="field"><label>${t("quiz_due")}</label><input name="due_date" type="date" /></div>
+          <p class="muted" style="font-size:13px">${t("quiz_correct_hint")}</p>
+          <div id="qz-qs"></div>
+          <button type="button" class="sm" id="qz-addq">${icon("plus")}${t("quiz_add_q")}</button>
+          <div class="save-bar"><button class="primary" type="submit">${t("quiz_create")}</button></div>
+        </form>
+      </div>
+    </div>`;
+  let seq = 0;
+  const optRow = (qn, val = "") => `<div class="qz-opt"><input type="radio" name="c${qn}" aria-label="${t("quiz_right")}" />
+    <input class="qz-o" maxlength="200" placeholder="${t("quiz_opt")}" value="${esc(val)}" />
+    <button type="button" class="sm icon-only" data-rmopt aria-label="${t("delete")}">${icon("x")}</button></div>`;
+  const addQ = () => {
+    const qn = ++seq;
+    $("#qz-qs").insertAdjacentHTML("beforeend", `<fieldset class="qz-q" data-q="${qn}">
+      <div class="qz-q-head"><b>${t("quiz_q")} <span class="qz-num"></span></b>
+        <button type="button" class="sm danger" data-rmq aria-label="${t("quiz_delete_q")}">${icon("trash")}</button></div>
+      <textarea class="qz-text" rows="2" maxlength="500" placeholder="${t("quiz_q")}"></textarea>
+      <div class="qz-opts">${optRow(qn)}${optRow(qn)}</div>
+      <button type="button" class="sm" data-addopt>${icon("plus")}${t("quiz_add_opt")}</button></fieldset>`);
+    renumber();
+  };
+  const renumber = () => document.querySelectorAll("#qz-qs .qz-q").forEach((q, i) => ($(".qz-num", q).textContent = i + 1));
+  $("#qz-addq").onclick = addQ;
+  $("#qz-qs").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const q = b.closest(".qz-q");
+    if (b.hasAttribute("data-addopt")) { if (q.querySelectorAll(".qz-opt").length < 6) $(".qz-opts", q).insertAdjacentHTML("beforeend", optRow(q.dataset.q)); }
+    if (b.hasAttribute("data-rmopt")) { if (q.querySelectorAll(".qz-opt").length > 2) b.closest(".qz-opt").remove(); }
+    if (b.hasAttribute("data-rmq")) { if (document.querySelectorAll("#qz-qs .qz-q").length > 1) { q.remove(); renumber(); } }
+  };
+  addQ();
+  $("#qz-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, questions = [];
+    for (const q of document.querySelectorAll("#qz-qs .qz-q")) {
+      const text = $(".qz-text", q).value.trim();
+      const opts = [...q.querySelectorAll(".qz-opt")];
+      const options = opts.map((o) => $(".qz-o", o).value.trim());
+      const correct = opts.findIndex((o) => $("input[type=radio]", o).checked);
+      if (!text) { $(".qz-text", q).focus(); toast(t("quiz_q") + "?", "bad"); return; }
+      if (options.some((o) => !o)) { toast(t("err_bad_option"), "bad"); return; }
+      if (correct < 0) { toast(t("quiz_need_correct"), "bad"); q.scrollIntoView({ block: "center" }); return; }
+      questions.push({ text, options, correct });
+    }
+    await api("/api/quizzes", { method: "POST", body: { title: f.title.value, description: f.description.value, due_date: f.due_date.value || null, questions } });
+    toast(t("saved")); f.reset(); $("#qz-qs").innerHTML = ""; addQ(); load();
+  };
+  const load = async () => {
+    const list = await api("/api/quizzes");
+    $("#qz-list").innerHTML = list.length ? list.map((q) => `
+      <article class="qz-item" data-qz="${q.id}">
+        <div class="hw-top"><b>${esc(q.title)}</b>
+          <span class="pill ${q.published ? "green" : "amber"}">${q.published ? t("quiz_open") : t("quiz_hidden")}</span></div>
+        <div class="hw-meta"><small class="muted">${t("quiz_questions", { n: q.questions })}${q.due_date ? ` · ${t("hw_due")}: ${fmtDate(q.due_date)}` : ""}</small>
+          <small class="muted">${t("quiz_taken", { a: q.attempts, b: q.students })}${q.avg_pct !== null ? ` · ${t("quiz_avg", { p: q.avg_pct })}` : ""}</small></div>
+        <div class="actions" style="justify-content:flex-start;margin-top:8px">
+          <button class="sm" data-res="${q.id}" ${q.attempts ? "" : "disabled"}>${icon("chevron")}${t("quiz_results")}</button>
+          <button class="sm" data-pub="${q.id}" data-v="${q.published ? 0 : 1}">${q.published ? t("quiz_hide") : t("quiz_show")}</button>
+          <button class="sm danger" data-del="${q.id}" aria-label="${t("delete")}">${icon("trash")}</button>
+        </div>
+        <div class="qz-res hidden"></div>
+      </article>`).join("") : `<div class="empty">${t("no_quizzes")}</div>`;
+  };
+  const loadRes = async (box, id) => {
+    const d = await api(`/api/quizzes/${id}`);
+    box.innerHTML = `<table><tbody>${d.results.map((r) => `<tr><td>${esc(r.name)}</td>
+      <td>${r.score === null ? `<span class="muted">${t("quiz_not_taken")}</span>` : `<b>${r.score}</b><span class="muted">/${r.total}</span> · ${Math.round((100 * r.score) / r.total)}%`}</td>
+      <td style="text-align:right">${r.score === null ? "" : `<button class="sm" data-retake="${r.student_id}" data-quiz="${id}">${t("quiz_retake")}</button>`}</td></tr>`).join("")}</tbody></table>`;
+  };
+  $("#qz-list").onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const item = b.closest(".qz-item");
+    if (b.dataset.res) { const box = $(".qz-res", item); b.classList.toggle("open", box.classList.toggle("hidden") === false); if (!box.classList.contains("hidden")) await loadRes(box, b.dataset.res); return; }
+    if (b.dataset.retake) { if (!confirm(t("quiz_retake_confirm"))) return; await api(`/api/quizzes/${b.dataset.quiz}/attempts/${b.dataset.retake}`, { method: "DELETE" }); toast(t("saved")); load(); return; }
+    if (b.dataset.pub) await api(`/api/quizzes/${b.dataset.pub}/publish`, { method: "PUT", body: { published: b.dataset.v === "1" } });
+    if (b.dataset.del) { if (!confirm(t("confirm_delete"))) return; await api(`/api/quizzes/${b.dataset.del}`, { method: "DELETE" }); }
+    load();
   };
   load();
 }

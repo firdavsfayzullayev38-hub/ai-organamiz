@@ -8,28 +8,34 @@ function renderMe() {
 }
 
 async function refreshBadge() {
-  const d = await api("/api/me/dashboard");
-  const b = $("#hw-badge");
-  b.textContent = d.homework_todo;
-  b.classList.toggle("hidden", !d.homework_todo);
+  const [d, qs] = await Promise.all([api("/api/me/dashboard"), api("/api/me/quizzes")]);
+  const set = (id, n) => { const b = $(id); b.textContent = n; b.classList.toggle("hidden", !n); };
+  set("#hw-badge", d.homework_todo);
+  d.quiz_todo = qs.filter((q) => q.score === null && !(q.due_date && q.due_date < iso(today()))).length;
+  set("#quiz-badge", d.quiz_todo);
   return d;
 }
 
-const PAGES = { dashboard, homework, attendance, payments, calendar, profile, settings, help: helpPage };
+const PAGES = { dashboard, homework, quizzes, attendance, payments, materials, calendar, profile, settings, help: helpPage };
 const route = createRouter(PAGES, "dashboard", { dashboard: "nav_overview" });
 
 const firstName = () => esc(me().name.split(" ")[0]);
 
 // ---------- Umumiy ko'rinish ----------
 async function dashboard() {
-  const d = await refreshBadge();
+  const [d, anns] = await Promise.all([refreshBadge(), api("/api/me/announcements")]);
   const nl = nextLesson();
   const bars = d.recent.map((r, i) => `<i class="${r.present ? "y" : ""}" style="animation-delay:${i * 40}ms" title="${shortDate(r.date)}"></i>`).join("");
   const big = nl.days === 0
     ? `<span class="big word">${t("today")}</span>`
     : `<span class="big" data-count="${nl.days}">0</span>`;
+  const annHtml = anns.length ? `<section class="card ann-tile"><h3>${icon("megaphone")}${t("ann_card")}</h3>
+      ${anns.slice(0, 3).map((a) => `<article class="ann${a.pinned ? " pinned" : ""}"><div class="ann-head"><b>${esc(a.title)}</b>
+        ${a.pinned ? `<span class="pill amber">${t("ann_pinned")}</span>` : ""}<small class="muted">${fmtDate(a.created_at)}</small></div>
+        ${a.body ? `<p>${esc(a.body)}</p>` : ""}</article>`).join("")}</section>` : "";
   view().innerHTML = `
     <div class="dash">
+      ${annHtml}
       <section class="card s-hero">
         <div>
           <h2>${t("hello", { name: firstName() })}</h2>
@@ -66,6 +72,11 @@ async function dashboard() {
         <div class="value" data-count="${d.homework_todo}">0</div>
         <div class="sub">${d.homework_todo ? t("open_tasks") : t("all_done")}</div>
       </a>
+
+      ${d.quiz_todo ? `<a class="card tile" href="#quizzes" style="text-decoration:none;color:inherit">
+        <div class="label">${icon("quiz")}${t("nav_quizzes")}</div>
+        <div class="value" data-count="${d.quiz_todo}">0</div>
+        <div class="sub">${t("quiz_todo", { n: d.quiz_todo })}</div></a>` : ""}
 
       <div class="card tile">
         <div class="label">${icon("star")}${t("avg_grade")}</div>
@@ -264,6 +275,65 @@ function profile() {
     <div class="grid" style="gap:16px">${passkeysCardHtml()}${passwordCardHtml()}</div></div>`;
   bindPasswordForm("/api/me/password");
   bindPasskeys();
+}
+
+
+// ---------- Materiallar ----------
+async function materials() {
+  const list = await api("/api/me/materials");
+  view().innerHTML = `<div class="card" style="max-width:860px">${list.length ? list.map((m) => materialHtml(m, false)).join("") : `<div class="empty">${t("no_materials")}</div>`}</div>`;
+}
+
+// ---------- Testlar ----------
+async function quizzes() {
+  const list = await api("/api/me/quizzes");
+  const td = iso(today());
+  view().innerHTML = `<div class="card" style="max-width:860px">${list.length ? list.map((q) => {
+    const closed = q.due_date && q.due_date < td && q.score === null;
+    const pill = q.score !== null ? `<span class="pill green">${t("quiz_done")}: ${q.score}/${q.total}</span>`
+      : closed ? `<span class="pill red">${t("quiz_closed")}</span>` : `<span class="pill amber">${t("quiz_new")}</span>`;
+    return `<article class="qz-item"><div class="hw-top"><b>${esc(q.title)}</b>${pill}</div>
+      ${q.description ? `<p class="muted" style="margin:6px 0;white-space:pre-wrap">${esc(q.description)}</p>` : ""}
+      <div class="hw-meta"><small class="muted">${t("quiz_questions", { n: q.questions })}${q.due_date ? ` · ${t("hw_due")}: ${fmtDate(q.due_date)}` : ""}</small></div>
+      ${closed ? "" : `<div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="sm ${q.score === null ? "primary" : ""}" data-open="${q.id}">${q.score === null ? t("quiz_start") : t("quiz_view")}</button></div>`}
+    </article>`;
+  }).join("") : `<div class="empty">${t("no_quizzes")}</div>`}</div>`;
+  view().onclick = (e) => { const b = e.target.closest("button[data-open]"); if (b) { view().onclick = null; quizRun(+b.dataset.open); } };
+}
+
+async function quizRun(id) {
+  const q = await api(`/api/me/quizzes/${id}`);
+  const a = q.attempt;
+  const qsHtml = q.questions.map((qq, i) => `<fieldset class="qz-q"><legend class="sr-only">${t("quiz_q")} ${i + 1}</legend>
+    <p class="qz-q-title">${i + 1}. ${esc(qq.text)}</p>
+    ${qq.options.map((o, j) => {
+      if (a) {
+        const mine = a.answers[i] === j, right = qq.correct === j;
+        const cls = right ? "right" : mine ? "wrong" : "";
+        const tag = right ? t("quiz_right") : mine ? t("quiz_your") : "";
+        return `<div class="ans ${cls}">${mine ? "●" : "○"} <span>${esc(o)}</span>${tag ? `<span class="tag">${tag}</span>` : ""}</div>`;
+      }
+      return `<label class="ans"><input type="radio" name="q${i}" value="${j}" /><span>${esc(o)}</span></label>`;
+    }).join("")}</fieldset>`).join("");
+  view().innerHTML = `<div class="card quiz-run" style="max-width:760px">
+    <button class="sm" id="qz-back">‹ ${t("quiz_back")}</button>
+    <h2 style="margin:14px 0 4px">${esc(q.title)}</h2>
+    ${q.description ? `<p class="muted" style="white-space:pre-wrap">${esc(q.description)}</p>` : ""}
+    ${a ? `<div class="quiz-score"><span class="num">${a.score}/${a.total}</span><div><b>${t("quiz_score", { a: a.score, b: a.total })}</b>
+      <div class="muted">${Math.round((100 * a.score) / a.total)}% · ${fmtDate(a.submitted_at)}</div></div></div>` : ""}
+    <form id="qz-run">${qsHtml}${a ? "" : `<div class="save-bar"><button class="primary" type="submit">${t("quiz_submit")}</button></div>`}</form>
+  </div>`;
+  $("#qz-back").onclick = () => quizzes();
+  if (a) return;
+  $("#qz-run").onsubmit = async (e) => {
+    e.preventDefault();
+    const answers = q.questions.map((_, i) => { const r = document.querySelector(`input[name="q${i}"]:checked`); return r ? +r.value : null; });
+    const empty = answers.filter((x) => x === null).length;
+    if (!confirm(empty ? t("quiz_unanswered", { n: empty }) : t("quiz_confirm_submit"))) return;
+    const r = await api(`/api/me/quizzes/${id}/submit`, { method: "POST", body: { answers } });
+    toast(t("quiz_score", { a: r.score, b: r.total }));
+    refreshBadge(); quizRun(id);
+  };
 }
 
 // ---------- Sozlamalar ----------

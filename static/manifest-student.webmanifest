@@ -1,0 +1,17 @@
+{
+  "id": "/student?app=student",
+  "name": "AI O'rganamiz",
+  "short_name": "AI O'rganamiz",
+  "description": "O'quvchi kabineti: vazifalar, testlar, davomat, to'lov",
+  "start_url": "/student",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#06141A",
+  "theme_color": "#06141A",
+  "lang": "uz",
+  "icons": [
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

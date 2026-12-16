@@ -155,6 +155,56 @@ CREATE TABLE IF NOT EXISTS wa_challenges (
     created_at INTEGER NOT NULL
 );
 
+-- e'lonlar guruhga
+CREATE TABLE IF NOT EXISTS announcements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+-- dars materiallari: havola yoki fayl
+CREATE TABLE IF NOT EXISTS materials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    file_path TEXT,                -- uploads/materials/... (tasodifiy nom)
+    file_name TEXT,                -- asl nomi (yuklab olishda)
+    file_size INTEGER,
+    lesson_date TEXT,
+    created_at TEXT NOT NULL
+);
+
+-- testlar
+CREATE TABLE IF NOT EXISTS quizzes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    due_date TEXT,
+    published INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quiz_questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    options TEXT NOT NULL,         -- JSON ro'yxat
+    correct INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    answers TEXT NOT NULL,         -- JSON ro'yxat
+    score INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    submitted_at TEXT NOT NULL,
+    UNIQUE (quiz_id, student_id)
+);
+
 -- kirish sessiyalari (ustoz va o'quvchilar)
 CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,

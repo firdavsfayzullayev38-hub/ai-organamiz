@@ -5,6 +5,7 @@ Ustoz:     http://127.0.0.1:8000          (login: ustoz / ustoz123 — profilda 
 Ishga tushirish oson yo'li:  ./start.sh
 O'quvchi:  http://127.0.0.1:8000/student  (login va parolni ustoz beradi)
 """
+import mimetypes
 import re
 import secrets
 import time
@@ -30,6 +31,7 @@ FONTS = [
 ]
 COOKIES = {"teacher": "sid_t", "student": "sid_s"}  # alohida: bitta brauzerda ikkalasi ham kirishi mumkin
 
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 app = FastAPI(title="AI O'rganamiz", docs_url=None if PRODUCTION else "/docs",
               redoc_url=None, openapi_url=None if PRODUCTION else "/openapi.json")
 
@@ -641,6 +643,11 @@ from passkeys import router as passkeys_router  # noqa: E402
 
 app.include_router(passkeys_router)
 
+# E'lonlar, materiallar, testlar
+from classroom import router as classroom_router  # noqa: E402
+
+app.include_router(classroom_router)
+
 
 # ================== Sahifalar ==================
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -653,6 +660,12 @@ def login_page(role: str = "teacher", t: Optional[dict] = Depends(teacher_sessio
     if role != "student" and t:
         return RedirectResponse("/")
     return FileResponse(STATIC / "login.html")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    # ildizdan berilishi kerak — shunda butun saytni qamraydi
+    return FileResponse(STATIC / "sw.js", media_type="application/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/apply")

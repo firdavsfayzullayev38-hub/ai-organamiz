@@ -85,6 +85,11 @@ const ICONS = {
   link: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
   x: "M18 6 6 18M6 6l12 12",
   download: "M12 3v12M7 10l5 5 5-5M5 21h14",
+  megaphone: "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12",
+  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  quiz: "M9 11l2 2 4-4M5 4h14v16H5zM9 17h6",
+  pin: "M12 17v5M8 3h8l-1 6 3 3H6l3-3z",
+  phone: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   ok: "M20 6 9 17l-5-5",
   lock: "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4",
@@ -329,7 +334,7 @@ function settingsPage(saveUrl) {
       <div class="save-bar"><span class="hint">${dirty() ? t("unsaved") : ""}</span>
         <button id="s-cancel" ${dirty() ? "" : "disabled"}>${t("cancel")}</button>
         <button class="primary" id="s-save" ${dirty() ? "" : "disabled"}>${t("save")}</button></div>
-    </div>`;
+    </div>${pwaCardHtml()}`;
     $("#page-title").textContent = t("nav_settings");
   };
   view().onclick = async (e) => {
@@ -342,6 +347,11 @@ function settingsPage(saveUrl) {
     } else if (b.id === "s-cancel") {
       Object.assign(draft, saved); state.settingsDraft = null;
       applyAppearance(saved); render();
+    } else if (b.id === "pwa-install") {
+      if (!installEvt) return;
+      installEvt.prompt();
+      const r = await installEvt.userChoice.catch(() => null);
+      if (r && r.outcome === "accepted") { installEvt = null; render(); }
     } else if (b.id === "s-save") {
       state.profile = await api(saveUrl, { method: "PUT", body: draft });
       Object.assign(saved, draft); state.settingsDraft = null;
@@ -418,4 +428,53 @@ async function bindPasskeys(after) {
     if (b && confirm(t("passkey_delete_confirm"))) { await api(`/api/passkeys/${b.dataset.pk}?role=${PORTAL}`, { method: "DELETE" }); await load(); after && after(); }
   };
   load();
+}
+
+// Telefon: pastki panel + "Yana" menyusi (ustoz va o'quvchi)
+(() => {
+  const more = document.getElementById("nav-more");
+  if (!more) return;
+  const box = more.closest(".sidebar, .dock");
+  const close = () => { box.classList.remove("open"); more.setAttribute("aria-expanded", "false"); };
+  more.onclick = (e) => { e.stopPropagation(); const o = box.classList.toggle("open"); more.setAttribute("aria-expanded", String(o)); };
+  document.addEventListener("click", (e) => { if (!box.contains(e.target)) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  addEventListener("hashchange", close);
+})();
+
+// Materiallar kartasi (ustoz va o'quvchi)
+const fileSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+function materialHtml(m, teacher) {
+  const when = m.lesson_date ? fmtDate(m.lesson_date) : fmtDate(m.created_at);
+  return `<article class="mat">
+    <div class="mat-ico">${icon(m.file_name ? "folder" : "link")}</div>
+    <div class="mat-body"><b>${esc(m.title)}</b>
+      <small class="muted">${when}${m.file_name ? ` · ${esc(m.file_name)} · ${fileSize(m.file_size || 0)}` : ""}</small>
+      ${m.note ? `<p>${esc(m.note)}</p>` : ""}
+      <div class="actions" style="justify-content:flex-start">
+        ${m.url ? `<a class="btn sm" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${icon("link")}${t("mat_open")}</a>` : ""}
+        ${m.file_name ? `<a class="btn sm" href="/api/materials/${m.id}/file">${icon("download")}${t("mat_download")}</a>` : ""}
+        ${teacher ? `<button class="sm danger" data-del="${m.id}" aria-label="${t("delete")}">${icon("trash")}</button>` : ""}
+      </div></div></article>`;
+}
+
+// ================== Telefonga o'rnatish (PWA) ==================
+let installEvt = null;
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); installEvt = e;
+  document.querySelectorAll("#pwa-install").forEach((b) => (b.hidden = false));
+});
+addEventListener("appinstalled", () => { installEvt = null; });
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function pwaCardHtml() {
+  const body = isStandalone()
+    ? `<span class="pill green">${t("pwa_done")}</span>`
+    : `<button class="primary" id="pwa-install" ${installEvt ? "" : "hidden"}>${icon("download")}${t("pwa_install")}</button>
+       <p class="muted" style="font-size:13px;margin:10px 0 0">${isIOS() ? t("pwa_ios") : t("pwa_android")}</p>`;
+  return `<div class="card pwa-card" style="max-width:820px;margin-top:16px">
+    <div class="pwa-row"><img src="/static/icons/icon-192.png" alt="" width="56" height="56" />
+      <div><h3 style="margin:0 0 4px">${t("pwa_title")}</h3><p class="muted" style="margin:0">${t("pwa_text")}</p></div></div>
+    <div style="margin-top:14px">${body}</div></div>`;
 }

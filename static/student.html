@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AI O'rganamiz</title>
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+  <link rel="manifest" href="/static/manifest-student.webmanifest" />
+  <meta name="theme-color" content="#06141A" />
+  <link rel="apple-touch-icon" href="/static/icons/apple-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AI O'rganamiz" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&display=swap" />
@@ -31,12 +38,17 @@
       <nav id="nav">
         <a href="#dashboard" data-page="dashboard"><i data-icon="home"></i><span data-t="nav_overview"></span></a>
         <a href="#homework" data-page="homework"><i data-icon="book"></i><span data-t="nav_homework"></span><b id="hw-badge" class="badge hidden"></b></a>
-        <a href="#attendance" data-page="attendance"><i data-icon="check"></i><span data-t="nav_attendance"></span></a>
+        <a href="#quizzes" data-page="quizzes"><i data-icon="quiz"></i><span data-t="nav_quizzes"></span><b id="quiz-badge" class="badge hidden"></b></a>
         <a href="#payments" data-page="payments"><i data-icon="card"></i><span data-t="nav_payments"></span></a>
-        <a href="#calendar" data-page="calendar"><i data-icon="calendar"></i><span data-t="nav_calendar"></span></a>
-        <a href="#profile" data-page="profile"><i data-icon="user"></i><span data-t="nav_profile"></span></a>
-        <a href="#settings" data-page="settings"><i data-icon="sliders"></i><span data-t="nav_settings"></span></a>
-        <a href="#help" data-page="help"><i data-icon="help"></i><span data-t="nav_help"></span></a>
+        <div class="nav-extra" id="nav-extra">
+          <a href="#attendance" data-page="attendance"><i data-icon="check"></i><span data-t="nav_attendance"></span></a>
+          <a href="#materials" data-page="materials"><i data-icon="folder"></i><span data-t="nav_materials"></span></a>
+          <a href="#calendar" data-page="calendar"><i data-icon="calendar"></i><span data-t="nav_calendar"></span></a>
+          <a href="#profile" data-page="profile"><i data-icon="user"></i><span data-t="nav_profile"></span></a>
+          <a href="#settings" data-page="settings"><i data-icon="sliders"></i><span data-t="nav_settings"></span></a>
+          <a href="#help" data-page="help"><i data-icon="help"></i><span data-t="nav_help"></span></a>
+        </div>
+        <button type="button" class="nav-more" id="nav-more" aria-expanded="false" aria-controls="nav-extra"><i data-icon="grid"></i><span data-t="nav_more"></span></button>
       </nav>
     </div>
     <main class="s-main">
